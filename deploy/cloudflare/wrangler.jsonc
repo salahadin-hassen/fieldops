@@ -1,0 +1,15 @@
+// The public edge of the tunnel deployment (docs/deployment.md, "Tunnel deployment").
+// A Worker on the custom domain forwards every request, through Workers VPC, to Caddy on the
+// FieldOps machine (127.0.0.1:8180), reached over the "fieldops" Cloudflare Tunnel.
+// Cost: $0. Workers Free plan; Workers VPC is free on all plans during its beta.
+// Deploy: npx --yes wrangler@4 deploy --config deploy/cloudflare/wrangler.jsonc
+{
+  "name": "fieldops-edge",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "fieldops.sahelyon.com", "custom_domain": true }],
+  "vpc_services": [{ "binding": "ORIGIN", "service_id": "01a27ec1-b616-7d50-8988-3c90d35aae58" }],
+  "observability": { "enabled": false }
+}

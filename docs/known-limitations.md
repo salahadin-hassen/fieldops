@@ -38,10 +38,13 @@ Stated plainly so nobody mistakes them for features.
 - **The Celery worker has not run against a real Redis broker on the authoring machine** (no Redis
   there). Locally tasks run eagerly. The worker's start-up and task registration were checked,
   and the CI `compose` job checks that the worker answers `inspect registered`.
-- **Nothing has been deployed.** The production configuration ran only in a local rehearsal, with
-  a Python stand-in for nginx and no TLS. Real nginx was only parsed, and Caddy was not run.
-- **Backups are not automatic.** `scripts/backup-db.sh` must be scheduled (cron) and its output
-  copied off the VM by the operator. Retention is the operator's choice.
+- **The live instance runs on one personal machine** through a Cloudflare Tunnel. It is down when
+  that machine sleeps or is offline, has no Redis or Celery worker (tasks run inline, rate limits
+  reset on restart), shares the development PostgreSQL cluster, and has email disabled.
+- **The Docker/Compose/VM path has never run.** Real nginx was only parsed; Caddy with Let's
+  Encrypt was not run.
+- **Backups stay on the same disk.** The live instance backs up nightly (newest 14 kept), but
+  nothing copies the dumps off the machine. On a VM, `scripts/backup-db.sh` must be scheduled.
 - **Single VM, no high availability.** One database, no replica, no point-in-time recovery: data
   since the last backup can be lost if the disk fails.
 - **Search is substring matching** (trigram-indexed), not ranked or typo-tolerant.

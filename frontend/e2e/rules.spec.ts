@@ -26,7 +26,8 @@ test("an invalid status transition is rejected by the server", async ({ page, ba
   const owner = await signUp(baseURL!, "Rule Owner", "Rules Co");
   await login(page, owner.email);
   const csrf = (await page.context().cookies()).find((c) => c.name === "csrftoken")!.value;
-  const headers = { "X-CSRFToken": csrf };
+  // Origin as a browser would send it: Django requires it (or Referer) for HTTPS POSTs.
+  const headers = { "X-CSRFToken": csrf, Origin: new URL(baseURL!).origin };
   const api = (p: string) => `/api/v1/orgs/${owner.slug}/${p}`;
   const customer = await (await page.request.post(api("customers/"), {
     headers, data: { name: "Bob", initial_location: { label: "Shop", address_line1: "1 Rd", city: "Town" } },
@@ -74,7 +75,8 @@ test("time off shows on the schedule board and blocks assignment", async ({ page
 
   // The server refuses to book the technician during that time.
   const csrf = (await page.context().cookies()).find((c) => c.name === "csrftoken")!.value;
-  const headers = { "X-CSRFToken": csrf };
+  // Origin as a browser would send it: Django requires it (or Referer) for HTTPS POSTs.
+  const headers = { "X-CSRFToken": csrf, Origin: new URL(baseURL!).origin };
   const api = (p: string) => `/api/v1/orgs/${owner.slug}/${p}`;
   const members = await (await page.request.get(api("members/?role=technician"))).json();
   const customer = await (await page.request.post(api("customers/"), {

@@ -85,10 +85,10 @@ left open for Milestone 4. They are not claimed.
 - [x] Bounded query counts and indexed search: query-count and index tests
 - [x] No file uploads accepted
 - [x] Rate limits reviewed and documented (table above)
-- [ ] CSP and security headers observed on the deployed host. Configured in `frontend/security-headers.conf`, included in every nginx location (an M4 fix: before it, `add_header` in a location dropped them on the app page and assets). Checked on page, asset and API by `scripts/verify-deployment.sh`, so far only against the local stand-in edge in `scripts/prod-rehearsal.sh`
-- [ ] TLS and HSTS on the real domain (Caddy config in `deploy/Caddyfile`; `verify-deployment.sh` checks certificate, redirect and HSTS once there is a host)
-- [ ] CI pipeline green on GitHub (never run: the repository has not been pushed)
-- [ ] Backup and restore drill for the production database. The scripts exist and the drill passed on the development database on 2026-12-16 (`scripts/restore-drill.sh`); it has not run against production, which does not exist yet
+- [x] CSP and security headers observed on the deployed host: `scripts/verify-deployment.sh https://fieldops.sahelyon.com` passed every check on 2026-12-16 (page, asset and API response). The live edge is Caddy (`deploy/tunnel/Caddyfile`); the nginx config (`frontend/security-headers.conf`, included in every location) is checked only by the rehearsal and the CI compose job
+- [x] TLS and HSTS on the real domain: certificate valid, HTTP redirects to HTTPS, HSTS one year on every response type, Secure cookies (verifier, 2026-12-16). TLS is Cloudflare's; Caddy-with-Let's-Encrypt on a VM (`deploy/Caddyfile`) is not yet exercised
+- [ ] CI pipeline green on GitHub. The repository is pushed (public), but GitHub Actions has not started a run on any push; Actions is probably disabled in the repository settings
+- [x] Backup and restore drill for the production database: `scripts/restore-drill.sh` on `fieldops_live`, 2026-12-16, 34 tables and 615 rows matched. Nightly backups (`fieldops-backup.timer`, newest 14 kept) are on the same disk as the database; copying them off the machine is not set up
 
 ## Session and cookie settings (production)
 

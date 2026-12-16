@@ -8,7 +8,9 @@ export const unique = (prefix: string) => `${prefix}-${run}-${++seq}`;
 /** Create an account (and its own organization) through the public signup API. */
 export async function signUp(baseURL: string, name: string, org: string) {
   const email = `${unique(name.toLowerCase().replace(/\W+/g, "."))}@e2e.fieldops.invalid`;
-  const ctx = await request.newContext({ baseURL });
+  // Send Origin like a browser does: over HTTPS, Django's CSRF check rejects a POST without
+  // Origin or Referer, so without it these API calls pass on http://localhost but fail on a real host.
+  const ctx = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL).origin } });
   await ctx.get("/api/v1/auth/csrf/");
   const token = (await ctx.storageState()).cookies.find((c) => c.name === "csrftoken")!.value;
   const response = await ctx.post("/api/v1/auth/signup/", {

@@ -15,8 +15,9 @@ Customer request → Estimate → Customer approval → Work order → Schedule 
 
 Milestones 1 (core workflow), 2 (scheduling, invoicing, payments, notifications) and 3
 (hardening, invitations) are **implemented and verified locally**. Milestone 4 (deployment) is
-**in progress**: the production configuration, backups and a deployment verifier are built and
-rehearsed locally, but nothing has been deployed (see [docs/deployment.md](docs/deployment.md)). The security checklist in
+**live at https://fieldops.sahelyon.com**: served from the author's machine through Cloudflare (a
+Worker, Workers VPC and a tunnel). See [docs/deployment.md](docs/deployment.md) for how, and for its
+limits: it is down whenever that machine is offline. The security checklist in
 [docs/security.md](docs/security.md#security-checklist) lists what is verified and what is open.
 
 | Verified on this machine | Not verified |
@@ -24,8 +25,9 @@ rehearsed locally, but nothing has been deployed (see [docs/deployment.md](docs/
 | 259 backend tests on PostgreSQL 16, including the tenant-isolation sweep and concurrency races (double-booking, duplicate conversion, duplicate payment, overpayment, time off, invitations, last owner), N+1 query counts and search-index use | Docker images and Compose, including the Celery worker and beat. No Docker here; CI job `compose` covers them |
 | 26 frontend unit tests, strict TypeScript, production build with route-level code splitting | The Celery worker against a real Redis broker. Locally tasks run eagerly |
 | 6 Playwright end-to-end tests: request through invoice, payment and close in the UI; invitation by link; cross-org isolation; invalid transitions; time off on the schedule board; mobile layout | GitHub Actions has not run yet. The repository has not been pushed |
+| **Live:** `verify-deployment.sh` passes every check against https://fieldops.sahelyon.com (TLS, redirect, HSTS, CSP and the other headers, cookies, caching, admin path), all 6 e2e tests pass against it, and a restore drill of its database passed | Uptime: the live instance runs on one personal machine, with no Redis and no worker |
 | `manage.py check --deploy` with production settings; OpenAPI schema validates with no warnings; `pip-audit` and `npm audit` report 0 findings | Real email delivery. The default backend prints emails; no SMTP provider is configured |
-| Production rehearsal: production settings behind a stand-in edge with the real security-header config; deployment verifier passes and all 6 e2e tests pass. Backup → restore drill on the dev database: every table's row count matches | Any deployment, TLS, real nginx and Caddy. Nothing has been deployed |
+| Production rehearsal: production settings behind a stand-in edge with the real security-header config; deployment verifier passes and all 6 e2e tests pass. Backup → restore drill on the dev database: every table's row count matches | Docker images and the single-VM Compose + Caddy setup. CI on GitHub has not run |
 
 ## What it does today
 

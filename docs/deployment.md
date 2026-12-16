@@ -1,9 +1,9 @@
 # Deployment
 
-> **Status (Milestone 4, in progress):** nothing has been deployed. The production
-> configuration has been rehearsed locally without Docker (see "Local rehearsal"). The Docker
-> images, Compose files and Caddy have **not** been run anywhere yet: the authoring machine has no
-> Docker, and CI has not run because the repository has not been pushed.
+> **Status:** live at `https://fieldops.sahelyon.com` since 2026-12-16, using the **tunnel
+> deployment** below, on the authoring machine. The single-VM Compose topology that follows is the
+> intended production setup, but its Docker images, Compose files and Caddy-on-a-VM have **not**
+> been run anywhere: there is no Docker on the authoring machine, and GitHub Actions has not run yet.
 
 ## Topology (single VM)
 
@@ -74,22 +74,36 @@ includes migrations.
 ## Tunnel deployment (the live instance)
 
 The live instance at `https://fieldops.sahelyon.com` does **not** use the VM topology above: no VM
-was available, so the owner approved running it on the authoring machine behind a Cloudflare
-Tunnel (free).
+was available, so the owner approved running it on the authoring machine behind Cloudflare (free).
 
 ```
-Internet ─▶ Cloudflare (TLS, HTTP→HTTPS) ─▶ cloudflared ─▶ Caddy 127.0.0.1:8180 ─▶ gunicorn 127.0.0.1:8100 ─▶ PostgreSQL 16 :5436
+Internet ─▶ Cloudflare: TLS, HTTP→HTTPS, Worker "fieldops-edge" on the custom domain
+             └─▶ Workers VPC service "fieldops-edge" ─▶ Tunnel "fieldops" ─▶ cloudflared (this machine)
+                   └─▶ Caddy 127.0.0.1:8180 ─▶ gunicorn 127.0.0.1:8100 ─▶ PostgreSQL 16 :5436 (db fieldops_live)
 ```
 
-- `scripts/tunnel-deploy.sh fieldops.sahelyon.com` deploys and updates it. It generates secrets once
-  into `~/.config/fieldops/live.env` (mode 600), creates the `fieldops_live` database if missing
-  (never drops it), builds, migrates, runs `check --deploy`, creates the tunnel and its DNS record,
-  and (re)starts four systemd user services: `fieldops-db`, `fieldops-api`, `fieldops-edge`,
-  `fieldops-tunnel`. Logs: `journalctl --user -u fieldops-api -u fieldops-edge`.
-- `deploy/tunnel/Caddyfile` does nginx's job: the same security headers on every response, the same
-  cache rules, the API on the same origin, and a JSON access log without query strings or headers.
-  It listens on loopback only; nothing on the machine is exposed except through the tunnel.
-- First time only: `cloudflared tunnel login` (browser) authorizes the zone.
+Why a Worker in front instead of a tunnel DNS record: the available Cloudflare credentials
+(Wrangler's sign-in) may create tunnels, Workers VPC services and Worker custom domains, but not
+DNS records. The Worker (`deploy/cloudflare/src/index.js`) only redirects HTTP to HTTPS, replaces
+client-sent `X-Forwarded-*` headers with the address Cloudflare saw (checked live: a forged
+`X-Forwarded-For` is discarded), and answers 503 when this machine is offline. Workers VPC is free on
+all plans during its beta; the Worker runs on the Workers Free plan.
+
+One-time Cloudflare setup (done on 2026-12-16):
+1. A remotely-managed tunnel named `fieldops` (`config_src: cloudflare`); its token is stored in
+   `~/.config/fieldops/tunnel.env` (mode 600, `TUNNEL_TOKEN=…`).
+2. `wrangler vpc service create fieldops-edge --type http --tunnel-id <id> --ipv4 127.0.0.1 --http-port 8180`
+3. `npx --yes wrangler@4 deploy --config deploy/cloudflare/wrangler.jsonc` (the service id is in that file).
+
+Deploy and update: `scripts/tunnel-deploy.sh fieldops.sahelyon.com`. It generates the app secrets once
+into `~/.config/fieldops/live.env` (mode 600), creates the `fieldops_live` database if missing (never
+drops it), builds, migrates, runs `check --deploy`, and (re)starts four systemd user services:
+`fieldops-db`, `fieldops-api`, `fieldops-edge` (Caddy), `fieldops-tunnel` (cloudflared). Logs:
+`journalctl --user -u fieldops-api -u fieldops-edge -u fieldops-tunnel`.
+
+`deploy/tunnel/Caddyfile` does nginx's job: the same security headers on every response, the same
+cache rules and routing, and a JSON access log without query strings or headers. It listens on
+loopback only, so nothing on this machine is reachable except through the tunnel.
 
 Limits, compared with the VM topology:
 - **Uptime is the machine's.** The site is down while this computer sleeps, reboots or is offline.
@@ -99,7 +113,13 @@ Limits, compared with the VM topology:
 - **The database shares the development PostgreSQL cluster** (`.devdb/`, trust auth on loopback),
   in its own database. Anyone with a shell on this machine can read it.
 - **Email is disabled.** Owners share invitation links shown in the app.
-- Backups: `POSTGRES_DB=fieldops_live scripts/backup-db.sh <dir>`, the same as for the VM.
+- **Backups** run nightly at 02:15 (`fieldops-backup.timer`) into `~/.local/share/fieldops/backups`
+  (mode 700, files 600), keeping the newest 14. They are on the same disk as the database: copy
+  them elsewhere for real protection. The restore drill passed against `fieldops_live` on
+  2026-12-16 (34 tables, 615 rows).
+- **Verified live on 2026-12-16:** `verify-deployment.sh` passed every check, all 6 Playwright
+  tests passed, and client addresses reach Django correctly (a forged `X-Forwarded-For` is dropped
+  by the Worker).
 
 ## Local rehearsal (no Docker needed)
 

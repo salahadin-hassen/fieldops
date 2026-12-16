@@ -24,6 +24,6 @@ Milestone 4 is in progress. Done locally: backup, restore and a restore drill
 `docker-compose.tls.yml`); a read-only deployment verifier (`scripts/verify-deployment.sh`), now
 also used by the CI compose job; and a production rehearsal (`scripts/prod-rehearsal.sh`) that
 found and fixed two real defects: security headers missing on the app page and assets, and query
-strings in gunicorn and nginx access logs. Still open, and waiting on decisions: the host, the
-domain, and pushing the repository so CI runs. The exit criterion (e2e against the deployed URL)
-is not met.
+strings in gunicorn and nginx access logs. Deployed on 2026-12-16 to https://fieldops.sahelyon.com (tunnel deployment, docs/deployment.md).
+The exit criterion is met: all 6 e2e tests pass against the deployed URL. Still open: CI on GitHub
+(Actions has not run), and the Docker/VM path, which has never been executed.

@@ -3,15 +3,15 @@
 # See docs/deployment.md, "Tunnel deployment". Safe to re-run: it never drops or recreates the
 # live database, and it keeps the generated secrets.
 #
-#   scripts/tunnel-deploy.sh fieldops.example.com      # first run: also needs `cloudflared tunnel login`
+#   scripts/tunnel-deploy.sh fieldops.example.com      # needs the one-time Cloudflare setup first
 #   PREPARE_ONLY=1 scripts/tunnel-deploy.sh …          # secrets, database, build and checks only
 #
 # Runs as four systemd --user services: fieldops-db (the PostgreSQL cluster from dev-db.sh),
-# fieldops-api (gunicorn, production settings), fieldops-edge (Caddy), fieldops-tunnel (cloudflared).
+# fieldops-api (gunicorn, production settings), fieldops-edge (Caddy), fieldops-tunnel (cloudflared),
+# plus a nightly backup timer (fieldops-backup.timer, newest 14 dumps kept).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DOMAIN="${1:?usage: $0 <hostname>}"
-TUNNEL="${TUNNEL_NAME:-fieldops}"
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/fieldops"
 ENV_FILE="$CONF_DIR/live.env"
 UNITS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
@@ -62,19 +62,12 @@ echo "3. Build frontend, migrate, collectstatic, deploy checks"
 
 [[ "${PREPARE_ONLY:-0}" == 1 ]] && { echo "Prepared (PREPARE_ONLY=1): no tunnel or services touched."; exit 0; }
 
-echo "4. Tunnel $TUNNEL -> $DOMAIN"
-cloudflared tunnel info "$TUNNEL" >/dev/null 2>&1 || cloudflared tunnel create "$TUNNEL"
-TUNNEL_ID="$(cloudflared tunnel info --output json "$TUNNEL" 2>/dev/null | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')"
-cat >"$CONF_DIR/cloudflared.yml" <<EOF
-tunnel: $TUNNEL_ID
-credentials-file: $HOME/.cloudflared/$TUNNEL_ID.json
-no-autoupdate: true
-ingress:
-  - hostname: $DOMAIN
-    service: http://127.0.0.1:$EDGE_PORT
-  - service: http_status:404
-EOF
-cloudflared tunnel route dns "$TUNNEL" "$DOMAIN"
+echo "4. Tunnel (token in $CONF_DIR/tunnel.env)"
+# One-time setup, described in docs/deployment.md: a remotely-managed tunnel, a Workers VPC
+# service pointing at 127.0.0.1:$EDGE_PORT through it, and the Worker in deploy/cloudflare on the
+# custom domain. Only the tunnel token is needed here.
+[[ -f "$CONF_DIR/tunnel.env" ]] || { echo "Missing $CONF_DIR/tunnel.env (TUNNEL_TOKEN=...): see docs/deployment.md" >&2; exit 1; }
+chmod 600 "$CONF_DIR/tunnel.env"
 
 echo "5. systemd --user services"
 unit() { cat >"$UNITS/$1.service"; }
@@ -121,15 +114,40 @@ unit fieldops-tunnel <<EOF
 Description=FieldOps Cloudflare Tunnel
 After=fieldops-edge.service network-online.target
 [Service]
-ExecStart=$(command -v cloudflared) tunnel --config $CONF_DIR/cloudflared.yml run
+# cloudflared reads TUNNEL_TOKEN from the environment, so the token is not on the command line.
+EnvironmentFile=$CONF_DIR/tunnel.env
+ExecStart=$(command -v cloudflared) tunnel --no-autoupdate run
 Restart=always
 RestartSec=5
 [Install]
 WantedBy=default.target
 EOF
+BACKUPS="${XDG_DATA_HOME:-$HOME/.local/share}/fieldops/backups"
+unit fieldops-backup <<EOF
+[Unit]
+Description=FieldOps nightly database backup (keeps the newest 14)
+Requires=fieldops-db.service
+After=fieldops-db.service
+[Service]
+Type=oneshot
+EnvironmentFile=$ENV_FILE
+ExecStart=$ROOT/scripts/backup-db.sh $BACKUPS
+# Retention: keep the 14 newest dumps (and their checksums); older ones are deleted.
+ExecStartPost=/bin/bash -c 'ls -1t $BACKUPS/*.dump 2>/dev/null | tail -n +15 | while read -r f; do rm -f -- "\$\$f" "\$\$f.sha256"; done'
+EOF
+cat >"$UNITS/fieldops-backup.timer" <<EOF
+[Unit]
+Description=Nightly FieldOps database backup
+[Timer]
+OnCalendar=*-*-* 02:15:00
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
 systemctl --user daemon-reload
-systemctl --user enable --now fieldops-db fieldops-api fieldops-edge fieldops-tunnel >/dev/null
+systemctl --user enable --now fieldops-db fieldops-api fieldops-edge fieldops-tunnel fieldops-backup.timer >/dev/null
 systemctl --user restart fieldops-api fieldops-edge fieldops-tunnel
 
-for _ in $(seq 60); do curl -fs "http://127.0.0.1:$EDGE_PORT/readyz" >/dev/null 2>&1 && break; sleep 1; done
-echo "Deployed. Verify with: scripts/verify-deployment.sh https://$DOMAIN"
+for _ in $(seq 60); do curl -fs -H "Host: $DOMAIN" -H "X-Forwarded-Proto: https" "http://127.0.0.1:$EDGE_PORT/readyz" >/dev/null 2>&1 && break; sleep 1; done
+echo "Origin up. Deploy the Worker if it changed: npx --yes wrangler@4 deploy --config deploy/cloudflare/wrangler.jsonc"
+echo "Verify with: scripts/verify-deployment.sh https://$DOMAIN"

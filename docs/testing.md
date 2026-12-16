@@ -5,7 +5,7 @@
 | Backend (pytest) | `cd backend && .venv/bin/pytest` | dev DB running (`scripts/dev-db.sh start`) | 259 |
 | Frontend unit (Vitest + RTL) | `cd frontend && npm test` | nothing | 26 |
 | End to end (Playwright) | `cd frontend && npx playwright test` | dev DB cluster running; starts its own servers | 6 |
-| Against a deployment | `E2E_BASE_URL=https://… npx playwright test` | a deployed instance that allows sign-up | 6 |
+| Against a deployment | `E2E_BASE_URL=https://… npx playwright test` | a deployed instance that allows sign-up | 6 (passed against https://fieldops.sahelyon.com, 2026-12-16) |
 | Production rehearsal | `scripts/prod-rehearsal.sh` | dev DB cluster running; built frontend deps | verifier + 6 e2e |
 | Deployment verifier | `scripts/verify-deployment.sh [--local] <url>` | a running stack (read-only) | ~20 checks |
 | Restore drill | `scripts/restore-drill.sh` | dev DB cluster running | row counts of every table |

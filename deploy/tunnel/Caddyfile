@@ -34,7 +34,8 @@ http://:{$EDGE_PORT} {
 		-Server
 	}
 
-	@api path /api/* /static/* /healthz /readyz {$ADMIN_PATH}*
+	# Same routing as nginx.conf: /admin goes to Django too, which answers 404 (the real admin is at ADMIN_PATH).
+	@api path /api/* /admin /admin/* /static/* /healthz /readyz {$ADMIN_PATH}*
 	handle @api {
 		reverse_proxy 127.0.0.1:{$API_PORT} {
 			header_up X-Request-ID {http.request.uuid}
