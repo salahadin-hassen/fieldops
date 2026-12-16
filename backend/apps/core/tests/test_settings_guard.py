@@ -61,3 +61,15 @@ def test_production_email_defaults_to_disabled():
         text=True,
     )
     assert result.stdout.strip() == "django.core.mail.backends.dummy.EmailBackend"
+
+
+def test_database_cache_can_be_chosen_without_redis():
+    env = {k: v for k, v in {**os.environ, **GOOD, "DJANGO_CACHE": "database"}.items() if k != "REDIS_URL"}
+    result = subprocess.run(
+        [sys.executable, "-c", "import config.settings as s; print(s.CACHES['default']['BACKEND'])"],
+        cwd=BACKEND,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert result.stdout.strip() == "django.core.cache.backends.db.DatabaseCache"

@@ -6,7 +6,7 @@ import { addMember, localInput, login, logout, signUp } from "./helpers";
  * PostgreSQL, with a manager and a technician in the same organization.
  */
 test("request → estimate → approval → work order → technician → review → invoice → paid → closed", async ({ page, baseURL }) => {
-  test.setTimeout(120_000); // one long journey with several sign-ins (password hashing is deliberately slow)
+  test.setTimeout(process.env.E2E_BASE_URL ? 300_000 : 120_000); // one long journey with several sign-ins (password hashing is deliberately slow)
   const owner = await signUp(baseURL!, "Olivia Owner", "Acme Cooling E2E");
   const manager = await signUp(baseURL!, "Dana Dispatcher", "Dana's own shop");
   const tech = await signUp(baseURL!, "Alex Rivera", "Alex's own shop");

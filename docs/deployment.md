@@ -107,19 +107,35 @@ loopback only, so nothing on this machine is reachable except through the tunnel
 
 Limits, compared with the VM topology:
 - **Uptime is the machine's.** The site is down while this computer sleeps, reboots or is offline.
-- **No Redis, no Celery worker.** Tasks (notification delivery) run inline after the transaction
-  commits. Rate limits and the login guard use a per-process cache, so gunicorn runs as a single
-  process with threads, and limits reset when it restarts.
+- **No Redis, no Celery worker or beat.** Tasks (notification delivery) run inline after the
+  transaction commits. The cache (rate limits, login guard) is a PostgreSQL table
+  (`DJANGO_CACHE=database`), so it is shared by the three gunicorn workers and survives restarts.
+  Beat's two jobs run from systemd timers through `manage.py run_periodic`: the notification
+  sweeper every minute, and the idempotency-key purge daily.
 - **The database shares the development PostgreSQL cluster** (`.devdb/`, trust auth on loopback),
   in its own database. Anyone with a shell on this machine can read it.
-- **Email is disabled.** Owners share invitation links shown in the app.
+- **Email is disabled.** Owners share invitation links shown in the app. Notifications are
+  recorded as "Not sent (email off)", never as sent.
 - **Backups** run nightly at 02:15 (`fieldops-backup.timer`) into `~/.local/share/fieldops/backups`
-  (mode 700, files 600), keeping the newest 14. They are on the same disk as the database: copy
-  them elsewhere for real protection. The restore drill passed against `fieldops_live` on
+  (mode 700, files 600), keeping the newest 14. The newest dump is also copied off the machine
+  every night: `scripts/offsite-backup.sh` encrypts it (GnuPG, AES-256, passphrase in
+  `~/.config/fieldops/backup.passphrase`) and stores it in the Workers KV namespace
+  `fieldops-backups`, keeping the newest 14. Restore from there with
+  `scripts/offsite-backup.sh --fetch <key> <file>.dump`, then `scripts/restore-db.sh`. **Keep a copy
+  of the passphrase off this machine** (a password manager): without it the remote copies are
+  unreadable. The restore drill passed against `fieldops_live` on
   2026-12-16 (34 tables, 615 rows).
 - **Verified live on 2026-12-16:** `verify-deployment.sh` passed every check, all 6 Playwright
   tests passed, and client addresses reach Django correctly (a forged `X-Forwarded-For` is dropped
   by the Worker).
+
+### Demo organization
+
+"Northwind Climate Services (Demo)" was created on the live instance with `manage.py seed_demo
+--allow-production`. It has four users, one per role (owner, dispatcher, two technicians), at
+`@demo.fieldops.invalid` addresses that cannot receive mail. They share one password, which is kept
+in `~/.config/fieldops/demo.env` and is not in this repository. Everything in it is labelled as
+demo data.
 
 ## Local rehearsal (no Docker needed)
 

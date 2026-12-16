@@ -149,3 +149,14 @@ def test_list_is_managers_only(flow, acme):
     flow.assigned()
     assert acme.client(acme.tech).get(acme.url("notifications/")).status_code == 403
     assert flow.mgr.get(acme.url("notifications/?status=pending")).json()["count"] == 1
+
+
+def test_disabled_email_is_recorded_as_not_sent(flow, settings):
+    # With EMAIL_BACKEND=disabled nothing leaves the server, so the record must not say "sent".
+    settings.EMAIL_BACKEND = services.EMAIL_DISABLED
+    flow.assigned()
+    n = Notification.objects.get()
+    assert services.deliver(n.pk) == "not_sent"
+    n.refresh_from_db()
+    assert n.status == NotificationStatus.NOT_SENT and n.sent_at is None and len(mail.outbox) == 0
+    assert services.deliver(n.pk) == "skipped"  # final, like sent

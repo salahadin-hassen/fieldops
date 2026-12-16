@@ -8,7 +8,8 @@
 #
 # Runs as four systemd --user services: fieldops-db (the PostgreSQL cluster from dev-db.sh),
 # fieldops-api (gunicorn, production settings), fieldops-edge (Caddy), fieldops-tunnel (cloudflared),
-# plus a nightly backup timer (fieldops-backup.timer, newest 14 dumps kept).
+# plus timers: nightly backup (newest 14 kept), the notification sweeper (every minute) and the
+# idempotency-key purge (daily), which Celery beat runs where there is a broker.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DOMAIN="${1:?usage: $0 <hostname>}"
@@ -47,6 +48,8 @@ EOF
   echo "ADMIN_PATH=/$(grep '^DJANGO_ADMIN_URL=' "$ENV_FILE" | cut -d= -f2)" >>"$ENV_FILE"
 fi
 chmod 600 "$ENV_FILE"
+# No Redis here: share the cache (rate limits, login guard) across processes through PostgreSQL.
+grep -q "^DJANGO_CACHE=" "$ENV_FILE" || echo "DJANGO_CACHE=database" >>"$ENV_FILE"
 set -a; . "$ENV_FILE"; set +a
 
 echo "2. Database $DB (created if missing, never dropped)"
@@ -57,6 +60,7 @@ psql "${CONN[@]}" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$DB
 echo "3. Build frontend, migrate, collectstatic, deploy checks"
 (cd "$ROOT/frontend" && npm ci --silent && npm run -s build >/dev/null)
 (cd "$ROOT/backend" && .venv/bin/python manage.py migrate --noinput >/dev/null \
+  && .venv/bin/python manage.py createcachetable \
   && .venv/bin/python manage.py collectstatic --noinput >/dev/null \
   && .venv/bin/python manage.py check --deploy --fail-level WARNING)
 
@@ -89,9 +93,9 @@ After=fieldops-db.service
 [Service]
 EnvironmentFile=$ENV_FILE
 WorkingDirectory=$ROOT/backend
-# One process with threads: without Redis the cache (rate limits, login guard) is per process.
+# The cache lives in PostgreSQL (DJANGO_CACHE=database), so several workers share rate limits.
 # No --access-logfile: gunicorn would log query strings. Django logs the route template instead.
-ExecStart=$ROOT/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:$API_PORT --workers 1 --threads 8 --forwarded-allow-ips 127.0.0.1
+ExecStart=$ROOT/backend/.venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:$API_PORT --workers 3 --threads 2 --forwarded-allow-ips 127.0.0.1
 Restart=always
 RestartSec=3
 [Install]
@@ -134,6 +138,8 @@ EnvironmentFile=$ENV_FILE
 ExecStart=$ROOT/scripts/backup-db.sh $BACKUPS
 # Retention: keep the 14 newest dumps (and their checksums); older ones are deleted.
 ExecStartPost=/bin/bash -c 'ls -1t $BACKUPS/*.dump 2>/dev/null | tail -n +15 | while read -r f; do rm -f -- "\$\$f" "\$\$f.sha256"; done'
+# Off-site: the newest dump, encrypted, to Workers KV (scripts/offsite-backup.sh; KV_NAMESPACE_ID in the env file).
+ExecStartPost=$ROOT/scripts/offsite-backup.sh $BACKUPS
 EOF
 cat >"$UNITS/fieldops-backup.timer" <<EOF
 [Unit]
@@ -144,8 +150,34 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+# Celery beat's jobs, without a broker: systemd timers run them through run_periodic.
+job() {  # job <unit> <task> <OnCalendar or OnUnitActiveSec line>
+  cat >"$UNITS/$1.service" <<EOF
+[Unit]
+Description=FieldOps periodic job $2
+Requires=fieldops-db.service
+After=fieldops-db.service
+[Service]
+Type=oneshot
+EnvironmentFile=$ENV_FILE
+WorkingDirectory=$ROOT/backend
+ExecStart=$ROOT/backend/.venv/bin/python manage.py run_periodic $2
+EOF
+  cat >"$UNITS/$1.timer" <<EOF
+[Unit]
+Description=FieldOps periodic job $2
+[Timer]
+$3
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+}
+job fieldops-sweep notifications.sweep "OnBootSec=2min
+OnUnitActiveSec=1min"
+job fieldops-purge core.purge_idempotency_records "OnCalendar=*-*-* 03:30:00"
 systemctl --user daemon-reload
-systemctl --user enable --now fieldops-db fieldops-api fieldops-edge fieldops-tunnel fieldops-backup.timer >/dev/null
+systemctl --user enable --now fieldops-db fieldops-api fieldops-edge fieldops-tunnel fieldops-backup.timer fieldops-sweep.timer fieldops-purge.timer >/dev/null
 systemctl --user restart fieldops-api fieldops-edge fieldops-tunnel
 
 for _ in $(seq 60); do curl -fs -H "Host: $DOMAIN" -H "X-Forwarded-Proto: https" "http://127.0.0.1:$EDGE_PORT/readyz" >/dev/null 2>&1 && break; sleep 1; done

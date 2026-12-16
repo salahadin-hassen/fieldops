@@ -18,6 +18,7 @@
 | `CELERY_TASK_ALWAYS_EAGER` | true when `REDIS_URL` is unset | false | Run tasks in-process (development and tests) |
 | `APP_BASE_URL` | `http://127.0.0.1:5173` | `https://your.domain` | Base for links inside emails |
 | `DEFAULT_FROM_EMAIL` | `FieldOps <no-reply@fieldops.invalid>` | your sender | From address |
+| `DJANGO_CACHE` | locmem (per process) | `REDIS_URL` instead, or `database` without Redis | `database` keeps the cache in PostgreSQL (`manage.py createcachetable`), shared by all workers |
 | `EMAIL_BACKEND` | `console` (development), `disabled` (production) | `disabled`, or `smtp` once a provider is approved | `console` prints emails to the log and is refused in production (invitation links are secrets); `disabled` discards them; a full dotted backend path also works |
 | `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | `localhost` / `587` / empty / empty / true | your provider | SMTP settings, used only with `smtp` |
 | `THROTTLE_ANON` / `THROTTLE_USER` / `THROTTLE_AUTH` | `60/min` / `600/min` / `10/min` | — | DRF rate limits. `AUTH` covers login and sign-up |

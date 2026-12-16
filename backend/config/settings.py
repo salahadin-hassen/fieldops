@@ -118,9 +118,13 @@ _refuse_placeholder("POSTGRES_PASSWORD", DATABASES["default"]["PASSWORD"], 12)
 REDIS_URL = env("REDIS_URL")
 if REDIS_URL:
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": REDIS_URL}}
+elif env("DJANGO_CACHE") == "database":
+    # No Redis, but several processes: a table in PostgreSQL (`manage.py createcachetable`), so
+    # rate limits and the login guard are shared across workers and survive restarts.
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.db.DatabaseCache", "LOCATION": "fieldops_cache"}}
 else:
-    # Per-process cache: fine for development and tests. Production should set REDIS_URL so
-    # rate limits are shared across workers.
+    # Per-process cache: fine for development and tests. Production should set REDIS_URL (or
+    # DJANGO_CACHE=database) so rate limits are shared across workers.
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 AUTH_USER_MODEL = "identity.User"

@@ -104,7 +104,7 @@ export interface TimeOff {
 }
 export interface ScheduleBoard { technicians: Member[]; work_orders: WorkOrderListItem[]; time_off: TimeOff[] }
 
-export type NotificationStatus = "pending" | "sent" | "failed";
+export type NotificationStatus = "pending" | "sent" | "failed" | "not_sent";
 export interface Notification {
   id: string; kind: string; kind_display: string; recipient_email: string; subject: string; status: NotificationStatus;
   attempts: number; last_error: string; next_attempt_at: string; sent_at: string | null; target_type: string;

@@ -88,7 +88,7 @@ left open for Milestone 4. They are not claimed.
 - [x] CSP and security headers observed on the deployed host: `scripts/verify-deployment.sh https://fieldops.sahelyon.com` passed every check on 2026-12-16 (page, asset and API response). The live edge is Caddy (`deploy/tunnel/Caddyfile`); the nginx config (`frontend/security-headers.conf`, included in every location) is checked only by the rehearsal and the CI compose job
 - [x] TLS and HSTS on the real domain: certificate valid, HTTP redirects to HTTPS, HSTS one year on every response type, Secure cookies (verifier, 2026-12-16). TLS is Cloudflare's; Caddy-with-Let's-Encrypt on a VM (`deploy/Caddyfile`) is not yet exercised
 - [ ] CI pipeline green on GitHub. The repository is pushed (public), but GitHub Actions has not started a run on any push; Actions is probably disabled in the repository settings
-- [x] Backup and restore drill for the production database: `scripts/restore-drill.sh` on `fieldops_live`, 2026-12-16, 34 tables and 615 rows matched. Nightly backups (`fieldops-backup.timer`, newest 14 kept) are on the same disk as the database; copying them off the machine is not set up
+- [x] Backup and restore drill for the production database: `scripts/restore-drill.sh` on `fieldops_live`, 2026-12-16, 34 tables and 615 rows matched. Nightly backups (`fieldops-backup.timer`, newest 14 kept locally), plus an encrypted copy (GnuPG AES-256) in Workers KV, also newest 14. A download-and-decrypt round trip gave a byte-identical dump
 
 ## Session and cookie settings (production)
 

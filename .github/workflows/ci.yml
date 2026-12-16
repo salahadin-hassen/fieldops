@@ -2,6 +2,7 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:   # "Run workflow" button on the Actions tab
 
 permissions:
   contents: read

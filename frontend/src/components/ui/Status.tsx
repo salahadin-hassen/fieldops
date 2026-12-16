@@ -25,7 +25,7 @@ const estimateTone: Record<EstimateStatus, Tone> = {
 };
 
 const invoiceTone: Record<InvoiceStatus, Tone> = { draft: "draft", issued: "review", paid: "done", void: "stopped" };
-const notificationTone: Record<NotificationStatus, Tone> = { pending: "scheduled", sent: "done", failed: "stopped" };
+const notificationTone: Record<NotificationStatus, Tone> = { pending: "scheduled", sent: "done", failed: "stopped", not_sent: "draft" };
 
 function Pill({ tone, children }: { tone: Tone; children: string }) {
   return (
@@ -61,7 +61,7 @@ export const OverdueFlag = () => (
 export const InvoiceStatusBadge = ({ status, label }: { status: InvoiceStatus; label: string }) => (
   <Pill tone={invoiceTone[status]}>{label}</Pill>
 );
-const NOTIFICATION_LABEL: Record<NotificationStatus, string> = { pending: "Queued", sent: "Sent", failed: "Failed" };
+const NOTIFICATION_LABEL: Record<NotificationStatus, string> = { pending: "Queued", sent: "Sent", failed: "Failed", not_sent: "Not sent (email off)" };
 export const NotificationStatusBadge = ({ status }: { status: NotificationStatus }) => (
   <Pill tone={notificationTone[status]}>{NOTIFICATION_LABEL[status]}</Pill>
 );

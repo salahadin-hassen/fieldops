@@ -191,6 +191,7 @@ def invitation_sent(invitation, token: str) -> None:
 
 
 # Invitation links are credentials. Once the email is out, the stored copy loses the token.
+EMAIL_DISABLED = "django.core.mail.backends.dummy.EmailBackend"
 _SECRET_LINK = re.compile(r"/invite/[A-Za-z0-9_\-]+")
 
 
@@ -209,6 +210,16 @@ def deliver(notification_id) -> str:
         if notification is None:
             return "skipped"  # already sent/failed, or another worker holds it
         notification.attempts += 1
+        if settings.EMAIL_BACKEND == EMAIL_DISABLED:
+            # Record honestly that nothing was sent, rather than "sent" to a backend that discards.
+            notification.status = NotificationStatus.NOT_SENT
+            notification.last_error = "Email is turned off on this server."
+            notification.body = _SECRET_LINK.sub("/invite/[link removed]", notification.body)
+            notification.save(update_fields=["attempts", "status", "last_error", "body"])
+            logger.info(
+                "notification_not_sent", extra={"notification_id": str(notification.pk), "kind": notification.kind}
+            )
+            return "not_sent"
         try:
             send_mail(
                 notification.subject,

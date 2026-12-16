@@ -39,12 +39,15 @@ Stated plainly so nobody mistakes them for features.
   there). Locally tasks run eagerly. The worker's start-up and task registration were checked,
   and the CI `compose` job checks that the worker answers `inspect registered`.
 - **The live instance runs on one personal machine** through a Cloudflare Tunnel. It is down when
-  that machine sleeps or is offline, has no Redis or Celery worker (tasks run inline, rate limits
-  reset on restart), shares the development PostgreSQL cluster, and has email disabled.
+  that machine sleeps or is offline. It has no Redis and no Celery worker: tasks run inline, the
+  cache is a PostgreSQL table, and systemd timers stand in for beat. It shares the development
+  PostgreSQL cluster, and email is disabled.
 - **The Docker/Compose/VM path has never run.** Real nginx was only parsed; Caddy with Let's
   Encrypt was not run.
-- **Backups stay on the same disk.** The live instance backs up nightly (newest 14 kept), but
-  nothing copies the dumps off the machine. On a VM, `scripts/backup-db.sh` must be scheduled.
+- **Off-site backups depend on one passphrase and on Wrangler's sign-in.** The live instance
+  copies an encrypted dump to Workers KV nightly. If the passphrase is lost along with this
+  machine, the copies cannot be read; if Wrangler's sign-in lapses, the upload fails (visible as a
+  failed `fieldops-backup` unit). On a VM, `scripts/backup-db.sh` must be scheduled.
 - **Single VM, no high availability.** One database, no replica, no point-in-time recovery: data
   since the last backup can be lost if the disk fails.
 - **Search is substring matching** (trigram-indexed), not ranked or typo-tolerant.

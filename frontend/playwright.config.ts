@@ -10,6 +10,8 @@ export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
   workers: 1,
+  // Against a deployment, sign-ins may wait out the real rate limit (see login() in e2e/helpers.ts).
+  timeout: external ? 180_000 : 30_000,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

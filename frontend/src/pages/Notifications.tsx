@@ -16,6 +16,7 @@ const FILTERS = [
   ["failed", "Failed"],
   ["pending", "Queued"],
   ["sent", "Sent"],
+  ["not_sent", "Not sent"],
   ["", "All"],
 ] as const;
 

@@ -8,6 +8,8 @@ class NotificationStatus(models.TextChoices):
     PENDING = "pending", "Pending"
     SENT = "sent", "Sent"
     FAILED = "failed", "Failed"
+    # Email is turned off on this server (EMAIL_BACKEND=disabled): nothing left the building.
+    NOT_SENT = "not_sent", "Not sent (email off)"
 
 
 class NotificationKind(models.TextChoices):

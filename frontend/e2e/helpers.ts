@@ -43,7 +43,19 @@ export async function login(page: Page, email: string) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  // A real deployment limits sign-ins per address (10/min). The suite signs in more often than
+  // that, so when the app says it is throttled, wait as long as it asks and try again.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await page.getByRole("button", { name: "Sign in" }).click();
+    const throttled = page.getByRole("alert").filter({ hasText: /throttled/i });
+    const outcome = await Promise.race([
+      page.waitForURL((url) => !url.pathname.startsWith("/login")).then(() => "in" as const),
+      throttled.waitFor().then(() => "throttled" as const),
+    ]);
+    if (outcome === "in") return;
+    const seconds = Number((await throttled.textContent())?.match(/(\d+) second/)?.[1] ?? 10);
+    await page.waitForTimeout((seconds + 1) * 1000);
+  }
   await expect(page).not.toHaveURL(/\/login/);
 }
 
