@@ -1,5 +1,7 @@
 # FieldOps
 
+[![CI](https://github.com/salahadin-hassen/fieldops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/salahadin-hassen/fieldops/actions/workflows/ci.yml)
+
 Field service management for maintenance, repair and installation businesses. FieldOps takes a
 job from the customer's first call to the completed work order. Along the way, the server enforces
 the business rules: who may do what, in which order, and without double-booking anyone.
