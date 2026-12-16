@@ -17,6 +17,7 @@ from apps.workorders.views import OverviewView, ScheduleView, TimeOffViewSet, Wo
 # (enforced by apps/core/tests/test_tenant_isolation.py).
 tenant = SimpleRouter()
 tenant.register("members", identity.MemberViewSet, basename="member")
+tenant.register("invitations", identity.InvitationViewSet, basename="invitation")
 tenant.register("customers", CustomerViewSet, basename="customer")
 tenant.register("service-categories", ServiceCategoryViewSet, basename="service-category")
 tenant.register("service-requests", ServiceRequestViewSet, basename="service-request")
@@ -33,6 +34,8 @@ api_v1 = [
     path("auth/logout/", identity.LogoutView.as_view(), name="auth-logout"),
     path("auth/signup/", identity.SignUpView.as_view(), name="auth-signup"),
     path("auth/me/", identity.MeView.as_view(), name="auth-me"),
+    path("invitations/<str:token>/", identity.InvitationLinkView.as_view(), name="invitation-link"),
+    path("invitations/<str:token>/accept/", identity.InvitationAcceptView.as_view(), name="invitation-accept"),
     path("orgs/", identity.OrganizationListView.as_view(), name="org-list"),
     path("orgs/<slug:org_slug>/", identity.OrganizationDetailView.as_view(), name="org-detail"),
     path("orgs/<slug:org_slug>/overview/", OverviewView.as_view(), name="org-overview"),

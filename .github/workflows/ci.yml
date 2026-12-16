@@ -31,9 +31,9 @@ jobs:
       - run: pytest -p no:cacheprovider --create-db
       - name: Production settings pass Django's deploy checks
         run: python manage.py check --deploy --fail-level WARNING
-        env: { DJANGO_ENV: production, DJANGO_SECRET_KEY: ci-only-not-secret-0123456789abcdefghijklmnopqrstuvwxyz, DJANGO_ALLOWED_HOSTS: example.com }
-      - name: Dependency audit (advisory until Milestone 3)
-        run: pip-audit -r requirements.txt || true
+        env: { DJANGO_ENV: production, DJANGO_SECRET_KEY: ci-only-not-secret-0123456789abcdefghijklmnopqrstuvwxyz, DJANGO_ALLOWED_HOSTS: example.com, POSTGRES_PASSWORD: ci-only-database-password }
+      - name: Dependency audit (blocking)
+        run: pip-audit --strict -r requirements.txt -r requirements-dev.txt
 
   frontend:
     runs-on: ubuntu-latest
@@ -46,8 +46,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Dependency audit (advisory until Milestone 3)
-        run: npm audit --omit=dev || true
+      - name: Dependency audit (blocking; dev tools included, they run in CI)
+        run: npm audit --audit-level=moderate
 
   e2e:
     needs: [backend, frontend]

@@ -78,6 +78,51 @@ paths:
       responses:
         '201':
           description: No response body
+  /api/v1/invitations/{token}/:
+    get:
+      operationId: v1_invitations_retrieve
+      description: 'GET /invitations/{token}/: what the link holder needs to decide
+        how to accept.'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+          description: ''
+  /api/v1/invitations/{token}/accept/:
+    post:
+      operationId: v1_invitations_accept_create
+      description: 'POST /invitations/{token}/accept/: join as the signed-in user
+        (email must match).'
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyMembership'
+          description: ''
   /api/v1/orgs/:
     post:
       operationId: v1_orgs_create
@@ -868,6 +913,129 @@ paths:
               schema:
                 $ref: '#/components/schemas/Estimate'
           description: ''
+  /api/v1/orgs/{org_slug}/invitations/:
+    get:
+      operationId: v1_orgs_invitations_list
+      description: |-
+        Owners invite people by email. The response is the same whether or not the email already
+        has a FieldOps account.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvitationList'
+          description: ''
+    post:
+      operationId: v1_orgs_invitations_create
+      description: |-
+        Owners invite people by email. The response is the same whether or not the email already
+        has a FieldOps account.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationCreated'
+          description: ''
+  /api/v1/orgs/{org_slug}/invitations/{id}/resend/:
+    post:
+      operationId: v1_orgs_invitations_resend_create
+      description: |-
+        Owners invite people by email. The response is the same whether or not the email already
+        has a FieldOps account.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invitation.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationCreated'
+          description: ''
+  /api/v1/orgs/{org_slug}/invitations/{id}/revoke/:
+    post:
+      operationId: v1_orgs_invitations_revoke_create
+      description: |-
+        Owners invite people by email. The response is the same whether or not the email already
+        has a FieldOps account.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invitation.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          description: ''
   /api/v1/orgs/{org_slug}/invoices/:
     get:
       operationId: v1_orgs_invoices_list
@@ -1406,33 +1574,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedMemberList'
-          description: ''
-    post:
-      operationId: v1_orgs_members_create
-      description: Resolve request.membership from the URL and scope everything to
-        its organization.
-      parameters:
-      - in: path
-        name: org_slug
-        schema:
-          type: string
-        required: true
-      tags:
-      - v1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AddMemberRequest'
-        required: true
-      security:
-      - cookieAuth: []
-      responses:
-        '201':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Member'
           description: ''
   /api/v1/orgs/{org_slug}/members/{id}/:
     patch:
@@ -3165,18 +3306,6 @@ components:
         completion_notes:
           type: string
           default: ''
-    AddMemberRequest:
-      type: object
-      properties:
-        email:
-          type: string
-          format: email
-          minLength: 1
-        role:
-          $ref: '#/components/schemas/RoleEnum'
-      required:
-      - email
-      - role
     ApprovalMethodEnum:
       enum:
       - in_person
@@ -3653,6 +3782,156 @@ components:
       - id
       - reference
       - total
+    Invitation:
+      type: object
+      description: An invitation as its organization's owners see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        invited_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sent_count:
+          type: integer
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - accepted_at
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invited_by_name
+      - revoked_at
+      - role
+      - sent_count
+      - status
+    InvitationCreated:
+      type: object
+      description: 'Returned once, on create or resend: the link, so the owner can
+        also share it directly.'
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+          readOnly: true
+        role:
+          allOf:
+          - $ref: '#/components/schemas/RoleEnum'
+          readOnly: true
+        status:
+          type: string
+          readOnly: true
+        invited_by_name:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        expires_at:
+          type: string
+          format: date-time
+          readOnly: true
+        sent_count:
+          type: integer
+          readOnly: true
+        accepted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        invite_url:
+          type: string
+          readOnly: true
+      required:
+      - accepted_at
+      - created_at
+      - email
+      - expires_at
+      - id
+      - invite_url
+      - invited_by_name
+      - revoked_at
+      - role
+      - sent_count
+      - status
+    InvitationPreview:
+      type: object
+      description: What someone holding the link may see before accepting.
+      properties:
+        organization_name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+        invited_by_name:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        has_account:
+          type: boolean
+      required:
+      - email
+      - expires_at
+      - has_account
+      - invited_by_name
+      - organization_name
+      - role
+    InviteRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - role
     Invoice:
       type: object
       properties:
@@ -4128,6 +4407,7 @@ components:
       - work_order_ready_for_review
       - estimate_decided
       - invoice_issued
+      - invitation
       type: string
       description: |-
         * `work_order_assigned` - Job assigned
@@ -4136,6 +4416,7 @@ components:
         * `work_order_ready_for_review` - Job ready for review
         * `estimate_decided` - Estimate decision recorded
         * `invoice_issued` - Invoice issued
+        * `invitation` - Team invitation
     NotificationStatusEnum:
       enum:
       - pending
@@ -4282,6 +4563,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EstimateSummary'
+    PaginatedInvitationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
     PaginatedInvoiceListList:
       type: object
       required:
@@ -4974,6 +5278,9 @@ components:
       - title
     SignUpRequest:
       type: object
+      description: |-
+        Either start a new organization (`email` + `organization_name`) or join one through an
+        invitation (`invitation_token`; the email then comes from the invitation).
       properties:
         full_name:
           type: string
@@ -4991,10 +5298,12 @@ components:
           type: string
           minLength: 1
           maxLength: 150
+        invitation_token:
+          type: string
+          minLength: 1
+          maxLength: 100
       required:
-      - email
       - full_name
-      - organization_name
       - password
     TimeOff:
       type: object

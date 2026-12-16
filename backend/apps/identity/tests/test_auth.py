@@ -115,3 +115,33 @@ def test_signup_rejects_weak_passwords(db, password):
 def test_passwords_are_hashed(acme):
     assert not acme.manager.user.password.startswith(PASSWORD)
     assert acme.manager.user.check_password(PASSWORD)
+
+
+def test_failed_logins_are_limited_per_account_across_ips(acme):
+    from conftest import PASSWORD
+
+    def attempt(ip, password="wrong-password-x", email="manager@acmecooling.test"):  # noqa: S107
+        return APIClient(REMOTE_ADDR=ip).post("/api/v1/auth/login/", {"email": email, "password": password})
+
+    # Ten different IPs, so the per-IP throttle never fires.
+    assert [attempt(f"10.0.0.{i}").status_code for i in range(10)] == [400] * 10
+    blocked = attempt("10.0.1.1", password=PASSWORD)  # even the right password, from a fresh IP
+    assert blocked.status_code == 429 and "this account" in blocked.json()["error"]["message"]
+    # Other accounts are unaffected, and unknown emails behave exactly the same way.
+    assert attempt("10.0.1.2", password=PASSWORD, email="owner@acmecooling.test").status_code == 200
+    unknown = [attempt(f"10.0.2.{i}", email="nobody@nowhere.test").status_code for i in range(11)]
+    assert unknown == [400] * 10 + [429]
+
+
+def test_successful_login_resets_the_account_counter(acme):
+    from conftest import PASSWORD
+
+    def attempt(ip, password):
+        return APIClient(REMOTE_ADDR=ip).post(
+            "/api/v1/auth/login/", {"email": "manager@acmecooling.test", "password": password}
+        )
+
+    for i in range(9):
+        attempt(f"10.1.0.{i}", "wrong-password-x")
+    assert attempt("10.1.1.1", PASSWORD).status_code == 200
+    assert [attempt(f"10.1.2.{i}", "wrong-password-x").status_code for i in range(10)] == [400] * 10

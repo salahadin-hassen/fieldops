@@ -11,7 +11,9 @@ operations. For conventions such as versioning, errors, pagination and actions, 
 |---|---|---|
 | Auth | `GET auth/csrf/` · `POST auth/login/` · `POST auth/logout/` · `POST auth/signup/` · `GET auth/me/` | public / signed in |
 | Organizations | `POST orgs/` · `GET,PATCH orgs/{slug}/` · `GET orgs/{slug}/overview/` | any member to read; owner to change; managers for overview |
-| Members | `GET,POST orgs/{slug}/members/` · `PATCH …/members/{id}/` | managers read; owner writes |
+| Members | `GET orgs/{slug}/members/` · `PATCH …/members/{id}/` | managers read; owner writes |
+| Invitations | `GET,POST …/invitations/?open=true` · `POST …/{id}/resend/ revoke/` (create and resend return `invite_url` once) | owner |
+| Invitation link (public) | `GET invitations/{token}/` · `POST invitations/{token}/accept/` (signed in, matching email) · `POST auth/signup/ {full_name, password, invitation_token}` | link holder |
 | Customers | `GET,POST …/customers/` · `GET,PATCH …/customers/{id}/` · `POST …/customers/{id}/locations/` · `PATCH …/locations/{location_id}/` | owner, manager |
 | Categories | `GET,POST …/service-categories/` · `PATCH …/{id}/` | managers read; owner writes |
 | Service requests | `GET,POST …/service-requests/` · `GET,PATCH …/{id}/` · `POST …/{id}/cancel/` · `GET …/{id}/estimates/` · `GET …/{id}/timeline/` | owner, manager |

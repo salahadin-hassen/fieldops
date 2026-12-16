@@ -3,7 +3,7 @@
 | Variable | Default | Production | Purpose |
 |---|---|---|---|
 | `DJANGO_ENV` | `development` | `production` | Turns on secure cookies, HSTS, SSL redirect and the secret-key requirement |
-| `DJANGO_SECRET_KEY` | dev-only key | **required** | Signing key. In production the app refuses to start without it |
+| `DJANGO_SECRET_KEY` | dev-only key | **required**, 50+ characters | Signing key. Production refuses to start without it, or with a placeholder (`change-me…`) |
 | `DJANGO_DEBUG` | true unless production | false | Never true in production |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | your domain | Comma-separated |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | `http://localhost:5173` | `https://your.domain` | Needed only if the Origin differs from Host |
@@ -21,6 +21,8 @@
 | `EMAIL_BACKEND` | `console` | `smtp` once a provider is approved | `console` prints emails and sends nothing; a full dotted backend path also works |
 | `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | `localhost` / `587` / empty / empty / true | your provider | SMTP settings, used only with `smtp` |
 | `THROTTLE_ANON` / `THROTTLE_USER` / `THROTTLE_AUTH` | `60/min` / `600/min` / `10/min` | — | DRF rate limits. `AUTH` covers login and sign-up |
+| `THROTTLE_INVITATION` / `THROTTLE_INVITATION_SEND` | `20/min` / `30/hour` | — | Invitation link lookups and accepts; sending invitations per owner |
+| `LOGIN_FAILURES_PER_ACCOUNT` | `10` | — | Failed sign-ins per account in 15 minutes, across all IPs |
 | `LOG_LEVEL` | `INFO` | `INFO` | Root log level |
 | `LOG_FORMAT` | `json` | `json` | `plain` for readable local logs |
 | `FIELDOPS_DB_PORT` | `5436` | — | Port used by `scripts/dev-db.sh` |

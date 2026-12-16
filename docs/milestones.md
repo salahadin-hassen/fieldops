@@ -13,3 +13,8 @@
 See the "Status" section of the README for what is actually done. This file is the plan.
 Milestones 1 and 2 meet their exit criteria (see `docs/testing.md`). The Milestone 2 decisions are
 ADR-0008 (invoicing) and ADR-0009 (idempotency keys).
+
+Milestone 3 is done for everything that can be checked without a deployment: every item in the
+`security.md` checklist that can be verified locally is ticked with its evidence. Four items need
+a deployed host or a pushed repository (headers on the host, TLS and HSTS, CI on GitHub, a
+backup drill) and stay open for Milestone 4. The Milestone 3 decision is ADR-0010 (invitations).

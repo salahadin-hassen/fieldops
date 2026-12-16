@@ -1,11 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { z } from "zod";
 import { Button } from "../components/ui/Button";
 import { TextField } from "../components/ui/Field";
 import { MutationError } from "../components/ui/States";
 import { useLogin, useMe } from "../features/session";
+import { safeNext } from "../lib/redirect";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Enter your email.").email("Enter a valid email address."),
@@ -35,9 +36,14 @@ export function LoginPage() {
   const me = useMe();
   const login = useLogin();
   const navigate = useNavigate();
-  const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) });
+  const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
+  const { register, handleSubmit, formState } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: params.get("email") ?? "", password: "" },
+  });
 
-  if (me.data) return <Navigate to="/" replace />;
+  if (me.data) return <Navigate to={next} replace />;
 
   return (
     <AuthFrame
@@ -51,7 +57,7 @@ export function LoginPage() {
       <form
         noValidate
         className="flex flex-col gap-4"
-        onSubmit={handleSubmit((values) => login.mutate(values, { onSuccess: () => navigate("/") }))}
+        onSubmit={handleSubmit((values) => login.mutate(values, { onSuccess: () => navigate(next) }))}
       >
         <TextField label="Email" type="email" autoComplete="username" error={formState.errors.email?.message} {...register("email")} />
         <TextField

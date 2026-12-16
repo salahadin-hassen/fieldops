@@ -10,8 +10,8 @@ test("request → estimate → approval → work order → technician → review
   const owner = await signUp(baseURL!, "Olivia Owner", "Acme Cooling E2E");
   const manager = await signUp(baseURL!, "Dana Dispatcher", "Dana's own shop");
   const tech = await signUp(baseURL!, "Alex Rivera", "Alex's own shop");
-  await addMember(owner, manager.email, "manager");
-  await addMember(owner, tech.email, "technician");
+  await addMember(owner, manager, "manager");
+  await addMember(owner, tech, "technician");
 
   // 1–2. Manager logs in and picks the organization (they belong to two).
   await login(page, manager.email);

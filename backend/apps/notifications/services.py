@@ -6,6 +6,7 @@ same event (or a retried business transaction) cannot queue a second message.
 """
 
 import logging
+import re
 from datetime import timedelta
 
 from django.conf import settings
@@ -170,6 +171,29 @@ def invoice_issued(invoice, total) -> None:
     )
 
 
+def invitation_sent(invitation, token: str) -> None:
+    org = invitation.organization
+    inviter = invitation.invited_by.user.full_name
+    _enqueue(
+        organization=org,
+        kind=NotificationKind.INVITATION,
+        dedupe_key=f"invitation:{invitation.pk}:{invitation.sent_count}",
+        email=invitation.email,
+        target=invitation,
+        subject=f"{inviter} invited you to {org.name} on FieldOps",
+        body=(
+            f"{inviter} invited you to join {org.name} on FieldOps as a {invitation.get_role_display().lower()}.\n\n"
+            f"Accept the invitation: {_app_url(f'/invite/{token}')}\n\n"
+            f"The link works once and expires on {invitation.expires_at:%d %B %Y}. "
+            "If you weren't expecting this, you can ignore it."
+        ),
+    )
+
+
+# Invitation links are credentials. Once the email is out, the stored copy loses the token.
+_SECRET_LINK = re.compile(r"/invite/[A-Za-z0-9_\-]+")
+
+
 # --- Delivery ---------------------------------------------------------------------------------
 
 
@@ -214,7 +238,8 @@ def deliver(notification_id) -> str:
         notification.status = NotificationStatus.SENT
         notification.sent_at = timezone.now()
         notification.last_error = ""
-        notification.save(update_fields=["attempts", "status", "sent_at", "last_error"])
+        notification.body = _SECRET_LINK.sub("/invite/[link removed after sending]", notification.body)
+        notification.save(update_fields=["attempts", "status", "sent_at", "last_error", "body"])
         logger.info("notification_sent", extra={"notification_id": str(notification.pk), "kind": notification.kind})
         return "sent"
 

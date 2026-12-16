@@ -11,16 +11,17 @@ Customer request → Estimate → Customer approval → Work order → Schedule 
 
 ## Status
 
-Milestones 1 (core workflow) and 2 (scheduling, invoicing, payments, notifications) are
-**implemented and verified locally**. Milestones 3–4 are planned in
-[docs/milestones.md](docs/milestones.md).
+Milestones 1 (core workflow), 2 (scheduling, invoicing, payments, notifications) and 3
+(hardening, invitations) are **implemented and verified locally**. Milestone 4 (deployment) is
+planned in [docs/milestones.md](docs/milestones.md). The security checklist in
+[docs/security.md](docs/security.md#security-checklist) lists what is verified and what is open.
 
 | Verified on this machine | Not verified |
 |---|---|
-| 211 backend tests on PostgreSQL 16, including the tenant-isolation sweep and concurrency races (double-booking, duplicate conversion, duplicate payment) | Docker images and Compose, including the Celery worker and beat. No Docker here; CI job `compose` covers them |
-| 21 frontend unit tests, strict TypeScript, production build | The Celery worker against a real Redis broker. Locally tasks run eagerly |
-| 5 Playwright end-to-end tests: request through invoice, payment and close in the UI; cross-org isolation; invalid transitions; time off on the schedule board; mobile layout | GitHub Actions has not run yet. The repository has not been pushed |
-| `manage.py check --deploy` with production settings; OpenAPI schema validates with no warnings | Real email delivery. The default backend prints emails; no SMTP provider is configured |
+| 259 backend tests on PostgreSQL 16, including the tenant-isolation sweep and concurrency races (double-booking, duplicate conversion, duplicate payment, overpayment, time off, invitations, last owner), N+1 query counts and search-index use | Docker images and Compose, including the Celery worker and beat. No Docker here; CI job `compose` covers them |
+| 26 frontend unit tests, strict TypeScript, production build with route-level code splitting | The Celery worker against a real Redis broker. Locally tasks run eagerly |
+| 6 Playwright end-to-end tests: request through invoice, payment and close in the UI; invitation by link; cross-org isolation; invalid transitions; time off on the schedule board; mobile layout | GitHub Actions has not run yet. The repository has not been pushed |
+| `manage.py check --deploy` with production settings; OpenAPI schema validates with no warnings; `pip-audit` and `npm audit` report 0 findings | Real email delivery. The default backend prints emails; no SMTP provider is configured |
 | | Any deployment. Nothing has been deployed |
 
 ## What it does today
@@ -56,6 +57,10 @@ Milestones 1 (core workflow) and 2 (scheduling, invoicing, payments, notificatio
 - **Notifications:** emails for assignment, reassignment, ready-for-review, rework, the
   customer's estimate decision, and the issued invoice. They go through a transactional outbox
   delivered by Celery, with backoff and a dead-letter state that a manager can retry from the UI.
+- **Team invitations:** owners invite by email with a role. The link works once, expires in 7
+  days, and only for the invited email; new people create their account from it.
+- **Hardening:** per-account login limits on top of per-IP ones; trigram-indexed search; fixed
+  query counts on every list; production refuses placeholder secrets; blocking dependency audits.
 - **Audit log:** append-only, enforced by a database trigger, and readable by managers.
 
 ## Quick start
@@ -89,6 +94,7 @@ Vitest + Testing Library, Playwright · Docker Compose, nginx, gunicorn, GitHub 
 | Architecture, domain model, ER diagram, API conventions | [docs/architecture.md](docs/architecture.md) |
 | Decisions | [docs/adr/](docs/adr/) |
 | State machines | [docs/domain-state-machines.md](docs/domain-state-machines.md) |
+| Invitations | [ADR-0010](docs/adr/0010-email-invitations.md) |
 | Invoicing, payments, idempotency, notifications | [ADR-0008](docs/adr/0008-invoicing-from-approved-work.md), [ADR-0009](docs/adr/0009-idempotency-keys.md), [ADR-0006](docs/adr/0006-notification-outbox.md) |
 | Security, threat model, auth and tenancy | [docs/security.md](docs/security.md), [ADR-0002](docs/adr/0002-session-auth.md), [ADR-0003](docs/adr/0003-url-scoped-tenancy.md) |
 | API | [docs/api.md](docs/api.md), [docs/openapi.yaml](docs/openapi.yaml), live at `/api/docs/` |

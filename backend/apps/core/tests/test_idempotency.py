@@ -94,3 +94,20 @@ def test_concurrent_duplicates_record_one_payment():
         t.join(timeout=20)
     assert statuses == [201, 201]
     assert Payment.objects.filter(invoice_id=inv["id"]).count() == 1
+
+
+def test_old_idempotency_records_are_purged(flow, acme):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.core.models import IdempotencyRecord
+    from apps.core.tasks import purge_idempotency_records
+
+    inv = flow.issued_invoice()
+    flow.pay(inv, "10.00", key="old-key-00001")
+    flow.pay(inv, "10.00", key="new-key-00001")
+    IdempotencyRecord.objects.filter(key="old-key-00001").update(created_at=timezone.now() - timedelta(days=31))
+    assert purge_idempotency_records() == 1
+    assert list(IdempotencyRecord.objects.values_list("key", flat=True)) == ["new-key-00001"]
+    assert Payment.objects.count() == 2  # only the replay record goes, never the payment

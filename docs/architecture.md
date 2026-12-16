@@ -26,7 +26,8 @@ backend/
   apps/
     core/            tenancy (org resolution, role permissions), error envelope, pagination,
                      numbering, JSON logging, request-id middleware, health checks
-    identity/        User (email login), Organization, Membership; auth + membership APIs
+    identity/        User (email login), Organization, Membership, Invitation; auth, membership and
+                     invitation APIs (ADR-0010)
     customers/       Customer, ServiceLocation
     servicedesk/     ServiceCategory, ServiceRequest, Estimate, EstimateLine, EstimateDecision
     workorders/      WorkOrder, WorkOrderTransition, AssignmentRecord, LaborEntry,

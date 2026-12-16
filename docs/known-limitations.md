@@ -1,4 +1,4 @@
-# Known limitations (through Milestone 2)
+# Known limitations (through Milestone 3)
 
 Stated plainly so nobody mistakes them for features.
 
@@ -16,13 +16,12 @@ Stated plainly so nobody mistakes them for features.
   counts.
 - **Notifications are email only**, staff-facing plus the customer invoice email. No SMS, no in-app
   inbox, and no per-user notification preferences.
-- **Idempotency records are kept indefinitely.** A periodic purge is a follow-up.
 - **The schedule board shows one day, 06:00–20:00.** Work outside those hours is clamped to the
   edge. There is no drag-and-drop dispatching: scheduling and assignment happen on the work order.
 - **No customer portal.** Staff record customer approvals and note who approved and how.
-- **Members must already have an account.** An owner adds people by email after they sign up.
-  There are no email invitations yet. This also means an owner can learn whether an email is
-  registered, which is an accepted trade-off for v1.
+- **Invitations need email for the best experience.** Without an approved email provider, the
+  default backend only prints emails, so owners share the invite link that is shown once after
+  inviting. A person who already has an account must sign in to accept, not sign up again.
 - **Only members with the technician role can be assigned work.** A membership has exactly one
   role, so an owner who also does field work needs a separate technician account.
 - **No file or photo evidence uploads.** Uploads are not accepted at all yet, so they cannot be abused.
@@ -39,12 +38,13 @@ Stated plainly so nobody mistakes them for features.
 - **The Celery worker has not run against a real Redis broker on the authoring machine** (no Redis
   there). Locally tasks run eagerly. The worker's start-up and task registration were checked,
   and the CI `compose` job checks that the worker answers `inspect registered`.
-- **Search uses `icontains`** without trigram indexes. That is fine for thousands of customers;
-  `pg_trgm` is planned for Milestone 3.
+- **Search is substring matching** (trigram-indexed), not ranked or typo-tolerant.
 - **Django admin static files** are not served by the production stack. The admin works but is
   unstyled. It is meant only for operators.
-- **The frontend bundle is about 530 kB (160 kB gzipped) in one chunk.** Route-level code
-  splitting is planned for Milestone 3.
-- **Dependency audits in CI are advisory** (they don't fail the build) until Milestone 3.
+- **The first page load is about 160 kB gzipped**, mostly React, the router and zod. Screens
+  load as separate chunks on first visit.
 - **PostgreSQL row-level security** is not used. Isolation is enforced in the application and
   covered by tests. Row-level security is a candidate second layer (ADR-0003).
+- **The per-account login limit can be used to lock someone out** for 15 minutes by failing on
+  purpose. This is the usual trade-off; there is no CAPTCHA or email unlock.
+- **Org time zone is still not used for display.** Times show in the browser's time zone.

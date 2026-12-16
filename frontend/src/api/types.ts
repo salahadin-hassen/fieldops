@@ -122,3 +122,9 @@ export interface Overview {
   work_orders_in_progress: number; work_orders_awaiting_review: number; work_orders_today: number;
   work_orders_overdue: number;
 }
+
+export type InvitationStatus = "pending" | "accepted" | "revoked" | "expired";
+export interface Invitation {
+  id: string; email: string; role: Role; status: InvitationStatus; invited_by_name: string; created_at: string;
+  expires_at: string; sent_count: number; accepted_at: string | null; revoked_at: string | null; invite_url?: string;
+}

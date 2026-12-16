@@ -17,6 +17,7 @@ class NotificationKind(models.TextChoices):
     WORK_ORDER_READY_FOR_REVIEW = "work_order_ready_for_review", "Job ready for review"
     ESTIMATE_DECIDED = "estimate_decided", "Estimate decision recorded"
     INVOICE_ISSUED = "invoice_issued", "Invoice issued"
+    INVITATION = "invitation", "Team invitation"
 
 
 class Notification(models.Model):

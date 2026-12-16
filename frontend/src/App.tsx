@@ -1,23 +1,35 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Component, type ReactNode } from "react";
+import { Component, type ComponentType, lazy, type ReactNode, Suspense } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { ApiError } from "./api/client";
 import { HomeRedirect, ManagerOnly, OrgRoute } from "./features/AppShell";
-import { ActivityPage } from "./pages/Activity";
-import { CustomerDetailPage, CustomersPage, NewCustomerPage } from "./pages/Customers";
-import { EstimatePage } from "./pages/Estimate";
-import { InvoiceDetailPage, InvoicesPage } from "./pages/Invoices";
+import { Loading } from "./components/ui/States";
 import { LoginPage } from "./pages/Login";
-import { MyJobsPage } from "./pages/MyJobs";
-import { NotificationsPage } from "./pages/Notifications";
-import { OrgPickerPage } from "./pages/OrgPicker";
-import { OverviewPage } from "./pages/Overview";
-import { NewRequestPage, RequestDetailPage, RequestsPage } from "./pages/Requests";
-import { SchedulePage } from "./pages/Schedule";
-import { SignupPage } from "./pages/Signup";
-import { TeamPage } from "./pages/Team";
-import { WorkOrderDetailPage } from "./pages/WorkOrderDetail";
-import { WorkOrdersPage } from "./pages/WorkOrders";
+
+/** Route-level code splitting: each screen is its own chunk, loaded on first visit. */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  return lazy(() => load().then((module) => ({ default: module[name] })));
+}
+const ActivityPage = page(() => import("./pages/Activity"), "ActivityPage");
+const CustomerDetailPage = page(() => import("./pages/Customers"), "CustomerDetailPage");
+const CustomersPage = page(() => import("./pages/Customers"), "CustomersPage");
+const NewCustomerPage = page(() => import("./pages/Customers"), "NewCustomerPage");
+const EstimatePage = page(() => import("./pages/Estimate"), "EstimatePage");
+const InvitePage = page(() => import("./pages/Invite"), "InvitePage");
+const InvoiceDetailPage = page(() => import("./pages/Invoices"), "InvoiceDetailPage");
+const InvoicesPage = page(() => import("./pages/Invoices"), "InvoicesPage");
+const MyJobsPage = page(() => import("./pages/MyJobs"), "MyJobsPage");
+const NotificationsPage = page(() => import("./pages/Notifications"), "NotificationsPage");
+const OrgPickerPage = page(() => import("./pages/OrgPicker"), "OrgPickerPage");
+const OverviewPage = page(() => import("./pages/Overview"), "OverviewPage");
+const NewRequestPage = page(() => import("./pages/Requests"), "NewRequestPage");
+const RequestDetailPage = page(() => import("./pages/Requests"), "RequestDetailPage");
+const RequestsPage = page(() => import("./pages/Requests"), "RequestsPage");
+const SchedulePage = page(() => import("./pages/Schedule"), "SchedulePage");
+const SignupPage = page(() => import("./pages/Signup"), "SignupPage");
+const TeamPage = page(() => import("./pages/Team"), "TeamPage");
+const WorkOrderDetailPage = page(() => import("./pages/WorkOrderDetail"), "WorkOrderDetailPage");
+const WorkOrdersPage = page(() => import("./pages/WorkOrders"), "WorkOrdersPage");
 
 export function makeQueryClient() {
   return new QueryClient({
@@ -38,6 +50,7 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/signup", element: <SignupPage /> },
   { path: "/orgs", element: <OrgPickerPage /> },
+  { path: "/invite/:token", element: <InvitePage /> },
   {
     path: "/o/:slug",
     element: <OrgRoute />,
@@ -96,7 +109,9 @@ export function App() {
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <Suspense fallback={<Loading />}>
+          <RouterProvider router={router} />
+        </Suspense>
       </QueryClientProvider>
     </ErrorBoundary>
   );

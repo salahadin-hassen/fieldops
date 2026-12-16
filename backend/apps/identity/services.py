@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils.text import slugify
 
 from apps.audit.services import record
-from apps.core.errors import AlreadyExists, BusinessRuleViolation
+from apps.core.errors import BusinessRuleViolation
 
 from .models import Membership, Organization, Role, User
 
@@ -43,27 +43,6 @@ def sign_up(*, email: str, password: str, full_name: str, organization_name: str
     user = User.objects.create_user(email=email, password=password, full_name=full_name.strip())
     membership = create_organization(user, name=organization_name)
     return user, membership
-
-
-@transaction.atomic
-def add_member(actor: Membership, *, email: str, role: str) -> Membership:
-    user = User.objects.filter(email__iexact=email.strip(), is_active=True).first()
-    if user is None:
-        raise BusinessRuleViolation(
-            "No FieldOps account uses this email. Ask them to sign up first, then add them.",
-            extra={"fields": {"email": ["No account with this email."]}},
-        )
-    existing = Membership.objects.select_for_update().filter(organization=actor.organization, user=user).first()
-    if existing is not None:
-        if existing.is_active:
-            raise AlreadyExists("This person is already a member.", extra={"existing_id": str(existing.pk)})
-        existing.is_active, existing.role = True, role
-        existing.save(update_fields=["is_active", "role"])
-        membership = existing
-    else:
-        membership = Membership.objects.create(organization=actor.organization, user=user, role=role)
-    record(actor, "membership.added", membership, label=user.full_name, changes={"role": role})
-    return membership
 
 
 @transaction.atomic

@@ -5,7 +5,7 @@ test("a technician cannot reach another organization's data", async ({ page, bas
   const acme = await signUp(baseURL!, "Acme Owner", "Acme Isolation");
   const rival = await signUp(baseURL!, "Rival Owner", "Rival Isolation");
   const tech = await signUp(baseURL!, "Tech Person", "Tech's own");
-  await addMember(acme, tech.email, "technician");
+  await addMember(acme, tech, "technician");
 
   await login(page, tech.email);
   // The UI refuses the foreign org…
@@ -58,7 +58,7 @@ test("an invalid status transition is rejected by the server", async ({ page, ba
 test("time off shows on the schedule board and blocks assignment", async ({ page, baseURL }) => {
   const owner = await signUp(baseURL!, "Board Owner", "Board Co");
   const tech = await signUp(baseURL!, "Sam Tech", "Sam's own");
-  await addMember(owner, tech.email, "technician");
+  await addMember(owner, tech, "technician");
   await login(page, owner.email);
 
   await page.getByRole("link", { name: "Schedule", exact: true }).click();

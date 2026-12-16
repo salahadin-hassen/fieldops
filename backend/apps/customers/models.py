@@ -3,6 +3,8 @@ import uuid
 from django.db import models
 from django.db.models import Q
 
+from apps.core.indexes import trigram
+
 
 class Customer(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -22,6 +24,10 @@ class Customer(models.Model):
             models.Index(fields=["organization", "name"]),
             models.Index(fields=["organization", "email"]),
             models.Index(fields=["organization", "phone"]),
+            trigram("name", "customer_name_trgm"),
+            trigram("company_name", "customer_company_trgm"),
+            trigram("email", "customer_email_trgm"),
+            trigram("phone", "customer_phone_trgm", case_insensitive=False),  # digits, plain LIKE
         ]
         constraints = [
             models.CheckConstraint(condition=~Q(name=""), name="customer_name_not_blank"),

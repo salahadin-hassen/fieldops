@@ -51,19 +51,15 @@ def test_technician_cannot_dispatch(flow, acme):
 
 
 def test_only_owner_manages_memberships_and_settings(acme):
-    from conftest import make_user
-
-    make_user("new@person.test", "New Person")
     mgr = acme.client(acme.manager)
-    assert mgr.post(acme.url("members/"), {"email": "new@person.test", "role": "technician"}).status_code == 403
+    assert mgr.post(acme.url("invitations/"), {"email": "new@person.test", "role": "technician"}).status_code == 403
+    assert mgr.get(acme.url("invitations/")).status_code == 403
     assert mgr.patch(acme.url(f"members/{acme.manager.pk}/"), {"role": "owner"}).status_code == 403
     assert mgr.patch(acme.url(), {"name": "Renamed"}).status_code == 403
 
     owner = acme.client(acme.owner)
-    response = owner.post(acme.url("members/"), {"email": "NEW@person.test", "role": "technician"})
-    assert response.status_code == 201 and response.json()["user"]["full_name"] == "New Person"
-    assert owner.post(acme.url("members/"), {"email": "new@person.test", "role": "manager"}).status_code == 409
-    assert owner.post(acme.url("members/"), {"email": "nobody@nowhere.test", "role": "manager"}).status_code == 400
+    assert owner.post(acme.url("members/"), {"email": "x@y.test", "role": "manager"}).status_code == 405
+    assert owner.post(acme.url("invitations/"), {"email": "new@person.test", "role": "technician"}).status_code == 201
     assert owner.patch(acme.url(), {"default_tax_rate": "7.5"}).json()["default_tax_rate"] == "7.50"
 
 

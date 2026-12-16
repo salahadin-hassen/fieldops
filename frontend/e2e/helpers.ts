@@ -20,14 +20,21 @@ export async function signUp(baseURL: string, name: string, org: string) {
   return { email, ctx, token, slug: me.memberships[0].organization.slug as string };
 }
 
-/** Owner adds an existing account to the owner's organization with a role. */
-export async function addMember(owner: { ctx: APIRequestContext; token: string; slug: string }, email: string, role: string) {
-  const token = (await owner.ctx.storageState()).cookies.find((c) => c.name === "csrftoken")!.value;
-  const response = await owner.ctx.post(`/api/v1/orgs/${owner.slug}/members/`, {
-    data: { email, role },
-    headers: { "X-CSRFToken": token },
+/** Owner invites an existing account with a role, and that account accepts (all through the API). */
+export async function addMember(
+  owner: { ctx: APIRequestContext; slug: string },
+  member: { ctx: APIRequestContext; email: string },
+  role: string,
+) {
+  const csrf = async (ctx: APIRequestContext) => (await ctx.storageState()).cookies.find((c) => c.name === "csrftoken")!.value;
+  const invited = await owner.ctx.post(`/api/v1/orgs/${owner.slug}/invitations/`, {
+    data: { email: member.email, role },
+    headers: { "X-CSRFToken": await csrf(owner.ctx) },
   });
-  expect(response.status(), await response.text()).toBe(201);
+  expect(invited.status(), await invited.text()).toBe(201);
+  const token = ((await invited.json()).invite_url as string).split("/invite/")[1];
+  const accepted = await member.ctx.post(`/api/v1/invitations/${token}/accept/`, { headers: { "X-CSRFToken": await csrf(member.ctx) } });
+  expect(accepted.status(), await accepted.text()).toBe(200);
 }
 
 export async function login(page: Page, email: string) {

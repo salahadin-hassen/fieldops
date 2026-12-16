@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { NavLink, Navigate, Outlet, useNavigate, useParams } from "react-router";
 import { ErrorState, Loading } from "../components/ui/States";
 import { OrgProvider, useLogout, useMe, useOrg } from "./session";
@@ -87,7 +88,9 @@ function Shell() {
         </div>
       </aside>
       <main className="mx-auto w-full max-w-[1180px] px-4 py-6 md:px-10 md:py-9">
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
         <button
           type="button"
           className="mt-10 text-sm text-steel underline md:hidden"

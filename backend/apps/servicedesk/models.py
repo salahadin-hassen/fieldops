@@ -4,6 +4,8 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Q
 
+from apps.core.indexes import trigram
+
 from .money import money
 
 
@@ -70,6 +72,7 @@ class ServiceRequest(models.Model):
         indexes = [
             models.Index(fields=["organization", "status", "-created_at"]),
             models.Index(fields=["organization", "customer"]),
+            trigram("title", "request_title_trgm"),
         ]
 
     def __str__(self) -> str:

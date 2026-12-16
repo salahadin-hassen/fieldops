@@ -36,6 +36,17 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set in production.")
     SECRET_KEY = "insecure-development-only-key-do-not-use-in-production"  # noqa: S105
 
+
+def _refuse_placeholder(name: str, value: str, min_length: int) -> None:
+    """Production must not start with a value copied unchanged from .env.example."""
+    if IS_PRODUCTION and ("change-me" in value.lower() or len(value) < min_length):
+        raise ImproperlyConfigured(
+            f"{name} looks like a placeholder or is too short (minimum {min_length} characters)."
+        )
+
+
+_refuse_placeholder("DJANGO_SECRET_KEY", SECRET_KEY, 50)
+
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:5173")
 
@@ -102,6 +113,7 @@ DATABASES = {
         "ATOMIC_REQUESTS": False,
     }
 }
+_refuse_placeholder("POSTGRES_PASSWORD", DATABASES["default"]["PASSWORD"], 12)
 
 REDIS_URL = env("REDIS_URL")
 if REDIS_URL:
@@ -167,10 +179,16 @@ REST_FRAMEWORK = {
         "anon": env("THROTTLE_ANON", "60/min"),
         "user": env("THROTTLE_USER", "600/min"),
         "auth": env("THROTTLE_AUTH", "10/min"),
+        # Public invitation links: lookups and accepts, per IP (anonymous) or per user.
+        "invitation": env("THROTTLE_INVITATION", "20/min"),
+        # Sending invitation emails, per owner: keeps FieldOps from being used as a mail relay.
+        "invitation_send": env("THROTTLE_INVITATION_SEND", "30/hour"),
     },
     "NUM_PROXIES": int(env("DJANGO_NUM_PROXIES", "0")),
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
 }
+# Failed sign-ins allowed per account in 15 minutes, from any number of IPs.
+LOGIN_FAILURES_PER_ACCOUNT = int(env("LOGIN_FAILURES_PER_ACCOUNT", "10"))
 if DEBUG:
     REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"].append("rest_framework.renderers.BrowsableAPIRenderer")
 
@@ -218,6 +236,7 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 CELERY_BEAT_SCHEDULE = {
     "sweep-due-notifications": {"task": "notifications.sweep", "schedule": 60.0},
+    "purge-idempotency-records": {"task": "core.purge_idempotency_records", "schedule": 24 * 3600.0},
 }
 
 # --- Logging ----------------------------------------------------------------------------------

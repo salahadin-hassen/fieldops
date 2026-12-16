@@ -10,6 +10,20 @@ const toBackend = { target: backend, changeOrigin: false };
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        // Vendor code changes rarely: separate chunks stay cached across app deploys.
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/](react|react-dom|scheduler|react-router)[\\/]/.test(id)) return "vendor-react";
+          if (id.includes("@tanstack")) return "vendor-query";
+          if (/[\\/](zod|react-hook-form|@hookform)[\\/]/.test(id)) return "vendor-forms";
+          return undefined;
+        },
+      },
+    },
+  },
   // Same-origin in development too (ADR-0002): the dev server proxies the API, so cookies
   // and CSRF behave exactly as they do behind nginx in production.
   server: {
