@@ -1,0 +1,22 @@
+# Environment variables
+
+| Variable | Default | Production | Purpose |
+|---|---|---|---|
+| `DJANGO_ENV` | `development` | `production` | Turns on secure cookies, HSTS, SSL redirect and the secret-key requirement |
+| `DJANGO_SECRET_KEY` | dev-only key | **required** | Signing key. In production the app refuses to start without it |
+| `DJANGO_DEBUG` | true unless production | false | Never true in production |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,testserver` | your domain | Comma-separated |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `http://localhost:5173` | `https://your.domain` | Needed only if the Origin differs from Host |
+| `DJANGO_NUM_PROXIES` | `0` | number of proxies in front | Client IP for rate limiting |
+| `DJANGO_SECURE_SSL_REDIRECT` | `true` in production | `true` | Set to `false` only for local plain-HTTP compose |
+| `DJANGO_HSTS_SECONDS` | `31536000` | — | HSTS max-age |
+| `DJANGO_ADMIN_URL` | `admin/` | a non-guessable path | Django admin mount point |
+| `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_HOST` / `POSTGRES_PORT` | `fieldops` / `fieldops` / empty / `127.0.0.1` / `5436` | your database | Connection |
+| `POSTGRES_CONN_MAX_AGE` | `60` | — | Persistent connection lifetime (seconds) |
+| `REDIS_URL` | unset | `redis://redis:6379/0` | Shared cache, so rate limits apply across workers. Without it, the cache is per process |
+| `THROTTLE_ANON` / `THROTTLE_USER` / `THROTTLE_AUTH` | `60/min` / `600/min` / `10/min` | — | DRF rate limits. `AUTH` covers login and sign-up |
+| `LOG_LEVEL` | `INFO` | `INFO` | Root log level |
+| `LOG_FORMAT` | `json` | `json` | `plain` for readable local logs |
+| `FIELDOPS_DB_PORT` | `5436` | — | Port used by `scripts/dev-db.sh` |
+| `FIELDOPS_API_ORIGIN` | `http://127.0.0.1:8000` | — | Backend that the Vite dev server proxies to |
+| `E2E_BASE_URL` | unset | — | Run Playwright against a deployed URL |

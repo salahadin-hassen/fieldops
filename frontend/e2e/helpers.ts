@@ -1,0 +1,52 @@
+import { type APIRequestContext, type Page, expect, request } from "@playwright/test";
+
+export const PASSWORD = "e2e-long-passphrase-42";
+const run = Date.now().toString(36);
+let seq = 0;
+export const unique = (prefix: string) => `${prefix}-${run}-${++seq}`;
+
+/** Create an account (and its own organization) through the public signup API. */
+export async function signUp(baseURL: string, name: string, org: string) {
+  const email = `${unique(name.toLowerCase().replace(/\W+/g, "."))}@e2e.fieldops.invalid`;
+  const ctx = await request.newContext({ baseURL });
+  await ctx.get("/api/v1/auth/csrf/");
+  const token = (await ctx.storageState()).cookies.find((c) => c.name === "csrftoken")!.value;
+  const response = await ctx.post("/api/v1/auth/signup/", {
+    data: { full_name: name, email, password: PASSWORD, organization_name: org },
+    headers: { "X-CSRFToken": token },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const me = await response.json();
+  return { email, ctx, token, slug: me.memberships[0].organization.slug as string };
+}
+
+/** Owner adds an existing account to the owner's organization with a role. */
+export async function addMember(owner: { ctx: APIRequestContext; token: string; slug: string }, email: string, role: string) {
+  const token = (await owner.ctx.storageState()).cookies.find((c) => c.name === "csrftoken")!.value;
+  const response = await owner.ctx.post(`/api/v1/orgs/${owner.slug}/members/`, {
+    data: { email, role },
+    headers: { "X-CSRFToken": token },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+}
+
+export async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
+}
+
+export async function logout(page: Page) {
+  await page.getByRole("button", { name: /Sign out/ }).first().click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+/** A datetime-local value N hours from now, rounded to the hour. */
+export function localInput(hoursFromNow: number) {
+  const d = new Date(Date.now() + hoursFromNow * 3600_000);
+  d.setMinutes(0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
+}

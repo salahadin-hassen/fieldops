@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+import { addMember, login, signUp } from "./helpers";
+
+test("a technician cannot reach another organization's data", async ({ page, baseURL }) => {
+  const acme = await signUp(baseURL!, "Acme Owner", "Acme Isolation");
+  const rival = await signUp(baseURL!, "Rival Owner", "Rival Isolation");
+  const tech = await signUp(baseURL!, "Tech Person", "Tech's own");
+  await addMember(acme, tech.email, "technician");
+
+  await login(page, tech.email);
+  // The UI refuses the foreign org…
+  await page.goto(`/o/${rival.slug}/work-orders`);
+  await expect(page.getByText("You are not a member of this organization.")).toBeVisible();
+  // …and so does the API, which is what actually matters.
+  for (const path of ["work-orders/", "customers/", "overview/"]) {
+    const response = await page.request.get(`/api/v1/orgs/${rival.slug}/${path}`);
+    expect(response.status()).toBe(404);
+  }
+  // Inside their own org a technician cannot read business-wide records either.
+  expect((await page.request.get(`/api/v1/orgs/${acme.slug}/customers/`)).status()).toBe(403);
+  await page.goto(`/o/${acme.slug}/customers`);
+  await expect(page).toHaveURL(new RegExp(`/o/${acme.slug}/my-jobs`));
+});
+
+test("an invalid status transition is rejected by the server", async ({ page, baseURL }) => {
+  const owner = await signUp(baseURL!, "Rule Owner", "Rules Co");
+  await login(page, owner.email);
+  const csrf = (await page.context().cookies()).find((c) => c.name === "csrftoken")!.value;
+  const headers = { "X-CSRFToken": csrf };
+  const api = (p: string) => `/api/v1/orgs/${owner.slug}/${p}`;
+  const customer = await (await page.request.post(api("customers/"), {
+    headers, data: { name: "Bob", initial_location: { label: "Shop", address_line1: "1 Rd", city: "Town" } },
+  })).json();
+  const sr = await (await page.request.post(api("service-requests/"), {
+    headers, data: { customer: customer.id, location: customer.locations[0].id, title: "Leak", description: "Drip" },
+  })).json();
+  const est = await (await page.request.post(api("estimates/"), { headers, data: { service_request: sr.id } })).json();
+  await page.request.post(api(`estimates/${est.id}/lines/`), { headers, data: { kind: "labor", description: "Fix", quantity: "1", unit_price: "50" } });
+  await page.request.post(api(`estimates/${est.id}/submit/`), { headers });
+  await page.request.post(api(`estimates/${est.id}/approve/`), { headers, data: { decided_by_name: "Bob", method: "phone" } });
+  const wo = await (await page.request.post(api(`estimates/${est.id}/convert/`), { headers })).json();
+
+  // Completing a draft work order is not a valid transition.
+  const response = await page.request.post(api(`work-orders/${wo.id}/approve/`), { headers });
+  expect(response.status()).toBe(409);
+  expect((await response.json()).error.code).toBe("invalid_transition");
+  // Converting twice does not create a second work order.
+  const again = await page.request.post(api(`estimates/${est.id}/convert/`), { headers });
+  expect(again.status()).toBe(409);
+  expect((await again.json()).error.existing_id).toBe(wo.id);
+
+  // The UI never offers the invalid action in the first place.
+  await page.goto(`/o/${owner.slug}/work-orders/${wo.id}`);
+  await expect(page.getByRole("heading", { name: "Dispatch" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Approve work" })).toHaveCount(0);
+});

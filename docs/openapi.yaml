@@ -1,0 +1,4078 @@
+openapi: 3.0.3
+info:
+  title: FieldOps API
+  version: 1.0.0
+  description: Multi-tenant field service management. Tenant resources live under
+    /api/v1/orgs/{org_slug}/.
+paths:
+  /api/v1/auth/csrf/:
+    get:
+      operationId: v1_auth_csrf_retrieve
+      description: Sets the csrftoken cookie for the SPA. Safe to call repeatedly.
+      tags:
+      - v1
+      security:
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/login/:
+    post:
+      operationId: v1_auth_login_create
+      description: |-
+        DRF only enforces CSRF for requests that *are* session-authenticated, so anonymous
+        endpoints that create a session (login, signup) would otherwise accept cross-site POSTs:
+        a "login CSRF" that silently signs the victim into an attacker's account.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/logout/:
+    post:
+      operationId: v1_auth_logout_create
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/auth/me/:
+    get:
+      operationId: v1_auth_me_retrieve
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/auth/signup/:
+    post:
+      operationId: v1_auth_signup_create
+      description: |-
+        DRF only enforces CSRF for requests that *are* session-authenticated, so anonymous
+        endpoints that create a session (login, signup) would otherwise accept cross-site POSTs:
+        a "login CSRF" that silently signs the victim into an attacker's account.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          description: No response body
+  /api/v1/orgs/:
+    post:
+      operationId: v1_orgs_create
+      description: POST creates a new organization owned by the caller (e.g. a second
+        business).
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrganizationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyMembership'
+          description: ''
+  /api/v1/orgs/{org_slug}/:
+    get:
+      operationId: v1_orgs_retrieve
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+          description: ''
+    patch:
+      operationId: v1_orgs_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedOrganizationRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Organization'
+          description: ''
+  /api/v1/orgs/{org_slug}/audit-events/:
+    get:
+      operationId: v1_orgs_audit_events_list
+      description: 'Read-only by construction: there is no create, update or delete
+        route.'
+      parameters:
+      - in: query
+        name: action
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: target_id
+        schema:
+          type: string
+      - in: query
+        name: target_type
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/orgs/{org_slug}/customers/:
+    get:
+      operationId: v1_orgs_customers_list
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCustomerList'
+          description: ''
+    post:
+      operationId: v1_orgs_customers_create
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orgs/{org_slug}/customers/{id}/:
+    get:
+      operationId: v1_orgs_customers_retrieve
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+    patch:
+      operationId: v1_orgs_customers_partial_update
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCustomerRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orgs/{org_slug}/customers/{id}/locations/:
+    post:
+      operationId: v1_orgs_customers_locations_create
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceLocationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceLocation'
+          description: ''
+  /api/v1/orgs/{org_slug}/customers/{id}/locations/{location_id}/:
+    patch:
+      operationId: v1_orgs_customers_locations_partial_update
+      description: |-
+        Customers are business-wide records: owners and managers only (technicians see customer
+        details only through the work orders assigned to them).
+      parameters:
+      - in: query
+        name: archived
+        schema:
+          type: boolean
+        description: Include archived customers (default false).
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this customer.
+        required: true
+      - in: path
+        name: location_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Matches name, company, email or phone.
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedServiceLocationRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceLocation'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/:
+    get:
+      operationId: v1_orgs_estimates_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEstimateList'
+          description: ''
+    post:
+      operationId: v1_orgs_estimates_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/:
+    get:
+      operationId: v1_orgs_estimates_retrieve
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+    patch:
+      operationId: v1_orgs_estimates_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEstimateUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/approve/:
+    post:
+      operationId: v1_orgs_estimates_approve_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/convert/:
+    post:
+      operationId: v1_orgs_estimates_convert_create
+      description: Create the work order for an approved estimate. Repeating the call
+        returns 409 already_exists.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          description: No response body
+  /api/v1/orgs/{org_slug}/estimates/{id}/lines/:
+    post:
+      operationId: v1_orgs_estimates_lines_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EstimateLineRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/lines/{line_id}/:
+    patch:
+      operationId: v1_orgs_estimates_lines_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: line_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedEstimateLineRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+    delete:
+      operationId: v1_orgs_estimates_lines_destroy
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: line_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orgs/{org_slug}/estimates/{id}/reject/:
+    post:
+      operationId: v1_orgs_estimates_reject_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/revise/:
+    post:
+      operationId: v1_orgs_estimates_revise_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/submit/:
+    post:
+      operationId: v1_orgs_estimates_submit_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/estimates/{id}/withdraw/:
+    post:
+      operationId: v1_orgs_estimates_withdraw_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this estimate.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Estimate'
+          description: ''
+  /api/v1/orgs/{org_slug}/members/:
+    get:
+      operationId: v1_orgs_members_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMemberList'
+          description: ''
+    post:
+      operationId: v1_orgs_members_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddMemberRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+  /api/v1/orgs/{org_slug}/members/{id}/:
+    patch:
+      operationId: v1_orgs_members_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this membership.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedMemberRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          description: ''
+  /api/v1/orgs/{org_slug}/overview/:
+    get:
+      operationId: v1_orgs_overview_retrieve
+      description: Live operational queues for the dashboard. Every number is a real
+        count, no projections.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orgs/{org_slug}/service-categories/:
+    get:
+      operationId: v1_orgs_service_categories_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceCategory'
+          description: ''
+    post:
+      operationId: v1_orgs_service_categories_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceCategoryRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceCategory'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-categories/{id}/:
+    patch:
+      operationId: v1_orgs_service_categories_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service category.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedServiceCategoryRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceCategory'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-requests/:
+    get:
+      operationId: v1_orgs_service_requests_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedServiceRequestList'
+          description: ''
+    post:
+      operationId: v1_orgs_service_requests_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServiceRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRequest'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-requests/{id}/:
+    get:
+      operationId: v1_orgs_service_requests_retrieve
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service request.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRequest'
+          description: ''
+    patch:
+      operationId: v1_orgs_service_requests_partial_update
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service request.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedServiceRequestRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRequest'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-requests/{id}/cancel/:
+    post:
+      operationId: v1_orgs_service_requests_cancel_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service request.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceRequest'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-requests/{id}/estimates/:
+    get:
+      operationId: v1_orgs_service_requests_estimates_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service request.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedEstimateSummaryList'
+          description: ''
+  /api/v1/orgs/{org_slug}/service-requests/{id}/timeline/:
+    get:
+      operationId: v1_orgs_service_requests_timeline_list
+      description: Audit events for the request, its estimates and its work orders,
+        oldest first.
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this service request.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/:
+    get:
+      operationId: v1_orgs_work_orders_list
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWorkOrderListList'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/:
+    get:
+      operationId: v1_orgs_work_orders_retrieve
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/approve/:
+    post:
+      operationId: v1_orgs_work_orders_approve_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/assign/:
+    post:
+      operationId: v1_orgs_work_orders_assign_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/cancel/:
+    post:
+      operationId: v1_orgs_work_orders_cancel_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/close/:
+    post:
+      operationId: v1_orgs_work_orders_close_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/labor/:
+    post:
+      operationId: v1_orgs_work_orders_labor_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LaborEntryRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaborEntry'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/materials/:
+    post:
+      operationId: v1_orgs_work_orders_materials_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaterialEntryRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaterialEntry'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/notes/:
+    post:
+      operationId: v1_orgs_work_orders_notes_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkNoteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkNote'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/pause/:
+    post:
+      operationId: v1_orgs_work_orders_pause_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/request-rework/:
+    post:
+      operationId: v1_orgs_work_orders_request_rework_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/resume/:
+    post:
+      operationId: v1_orgs_work_orders_resume_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/schedule/:
+    post:
+      operationId: v1_orgs_work_orders_schedule_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInputRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/start/:
+    post:
+      operationId: v1_orgs_work_orders_start_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/submit/:
+    post:
+      operationId: v1_orgs_work_orders_submit_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActionInputRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+  /api/v1/orgs/{org_slug}/work-orders/{id}/unassign/:
+    post:
+      operationId: v1_orgs_work_orders_unassign_create
+      description: 'Technicians see only work orders currently assigned to them: other
+        jobs are a 404.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this work order.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: scheduled_from
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC)
+      - in: query
+        name: scheduled_to
+        schema:
+          type: string
+        description: YYYY-MM-DD (UTC), inclusive
+      - in: query
+        name: service_request
+        schema:
+          type: string
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: A status, or 'open' for all not completed/closed/cancelled.
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: unassigned
+        schema:
+          type: boolean
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkOrderDetail'
+          description: ''
+components:
+  schemas:
+    ActionInputRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+        completion_notes:
+          type: string
+          default: ''
+    AddMemberRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - email
+      - role
+    AssignInputRequest:
+      type: object
+      properties:
+        technician:
+          type: string
+          format: uuid
+      required:
+      - technician
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        action:
+          type: string
+          maxLength: 64
+        actor_name:
+          type: string
+          description: Snapshot, so history reads correctly after renames.
+          maxLength: 150
+        target_type:
+          type: string
+          maxLength: 40
+        target_id:
+          type: string
+          format: uuid
+        target_label:
+          type: string
+          maxLength: 80
+        changes: {}
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor_name
+      - created_at
+      - id
+      - target_id
+      - target_type
+    CreateOrganizationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+      required:
+      - name
+    Customer:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: 'Normalized: digits with optional leading +.'
+          maxLength: 32
+        notes:
+          type: string
+        is_archived:
+          type: boolean
+        locations:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceLocation'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - locations
+      - name
+      - updated_at
+    CustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: 'Normalized: digits with optional leading +.'
+          maxLength: 32
+        notes:
+          type: string
+        is_archived:
+          type: boolean
+        initial_location:
+          allOf:
+          - $ref: '#/components/schemas/ServiceLocationRequest'
+          writeOnly: true
+      required:
+      - name
+    CustomerSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: 'Normalized: digits with optional leading +.'
+          maxLength: 32
+      required:
+      - id
+      - name
+    CustomerSummaryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: 'Normalized: digits with optional leading +.'
+          maxLength: 32
+      required:
+      - name
+    DecisionInputRequest:
+      type: object
+      properties:
+        decided_by_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        reason:
+          type: string
+          default: ''
+      required:
+      - decided_by_name
+      - method
+    Estimate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+          description: Shared by all versions of the same estimate.
+        version:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/EstimateStatusEnum'
+          readOnly: true
+          default: draft
+        status_display:
+          type: string
+          readOnly: true
+        service_request:
+          type: string
+          format: uuid
+        service_request_reference:
+          type: string
+          readOnly: true
+        customer:
+          allOf:
+          - $ref: '#/components/schemas/CustomerSummary'
+          readOnly: true
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          description: Percent.
+        notes:
+          type: string
+          description: 'Shown to the customer: scope, exclusions, validity.'
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstimateLine'
+          readOnly: true
+        totals:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        decisions:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstimateDecision'
+          readOnly: true
+        work_order:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        previous_version:
+          type: string
+          format: uuid
+          readOnly: true
+          nullable: true
+        created_by:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        submitted_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - created_at
+      - created_by
+      - customer
+      - decisions
+      - id
+      - lines
+      - number
+      - previous_version
+      - reference
+      - service_request
+      - service_request_reference
+      - status
+      - status_display
+      - submitted_at
+      - totals
+      - version
+      - work_order
+    EstimateCreateRequest:
+      type: object
+      description: |-
+        Input for creating an estimate. A plain Serializer on purpose: a ModelSerializer would
+        auto-generate a validator from uniq_live_estimate_per_request and answer a generic 400,
+        while the service answers 409 already_exists with the id of the open estimate.
+      properties:
+        service_request:
+          type: string
+          format: uuid
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        notes:
+          type: string
+          default: ''
+      required:
+      - service_request
+    EstimateDecision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        outcome:
+          $ref: '#/components/schemas/OutcomeEnum'
+        decided_by_name:
+          type: string
+          description: Customer contact who decided.
+          maxLength: 150
+        method:
+          $ref: '#/components/schemas/MethodEnum'
+        reason:
+          type: string
+        total_at_decision:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Snapshot of the total the customer agreed to, kept as evidence.
+        recorded_by:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        recorded_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - decided_by_name
+      - id
+      - method
+      - outcome
+      - recorded_at
+      - recorded_by
+      - total_at_decision
+    EstimateLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        description:
+          type: string
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          description: Hours for labor, units for materials.
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - description
+      - id
+      - kind
+      - quantity
+      - total
+      - unit_price
+    EstimateLineRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          description: Hours for labor, units for materials.
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - description
+      - kind
+      - quantity
+      - unit_price
+    EstimateStatusEnum:
+      enum:
+      - draft
+      - submitted
+      - approved
+      - rejected
+      - superseded
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `submitted` - Awaiting approval
+        * `approved` - Approved
+        * `rejected` - Rejected
+        * `superseded` - Superseded
+    EstimateSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        version:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/EstimateStatusEnum'
+        total:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - reference
+      - total
+    KindEnum:
+      enum:
+      - labor
+      - material
+      type: string
+      description: |-
+        * `labor` - Labor
+        * `material` - Material
+    LaborEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        work_date:
+          type: string
+          format: date
+        hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        description:
+          type: string
+          maxLength: 200
+        technician:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - hours
+      - id
+      - technician
+      - work_date
+    LaborEntryRequest:
+      type: object
+      properties:
+        work_date:
+          type: string
+          format: date
+        hours:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+      required:
+      - description
+      - hours
+      - work_date
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    MaterialEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        description:
+          type: string
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit:
+          type: string
+          maxLength: 20
+        recorded_by:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - description
+      - id
+      - quantity
+      - recorded_by
+    MaterialEntryRequest:
+      type: object
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 20
+      required:
+      - description
+      - quantity
+    Member:
+      type: object
+      description: A membership from an organization's point of view.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+        user:
+          allOf:
+          - $ref: '#/components/schemas/User'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - role
+      - user
+    MembershipRef:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - full_name
+      - id
+      - role
+    MembershipRefRequest:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+      required:
+      - role
+    MethodEnum:
+      enum:
+      - in_person
+      - phone
+      - email
+      - signed_document
+      type: string
+      description: |-
+        * `in_person` - In person
+        * `phone` - Phone
+        * `email` - Email
+        * `signed_document` - Signed document
+    MyMembership:
+      type: object
+      description: A membership from the signed-in user's point of view.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        organization:
+          allOf:
+          - $ref: '#/components/schemas/Organization'
+          readOnly: true
+      required:
+      - id
+      - organization
+      - role
+    Organization:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 150
+        slug:
+          type: string
+          readOnly: true
+          pattern: ^[-a-zA-Z0-9_]+$
+        timezone:
+          type: string
+          maxLength: 64
+        default_tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          description: Percent applied to new estimates.
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - name
+      - slug
+    OutcomeEnum:
+      enum:
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `approved` - Approved
+        * `rejected` - Rejected
+    PaginatedAuditEventList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+    PaginatedCustomerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Customer'
+    PaginatedEstimateList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Estimate'
+    PaginatedEstimateSummaryList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/EstimateSummary'
+    PaginatedMemberList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+    PaginatedServiceRequestList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceRequest'
+    PaginatedWorkOrderListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkOrderList'
+    PatchedCustomerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        company_name:
+          type: string
+          maxLength: 150
+        email:
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        phone:
+          type: string
+          description: 'Normalized: digits with optional leading +.'
+          maxLength: 32
+        notes:
+          type: string
+        is_archived:
+          type: boolean
+        initial_location:
+          allOf:
+          - $ref: '#/components/schemas/ServiceLocationRequest'
+          writeOnly: true
+    PatchedEstimateLineRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/KindEnum'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+          description: Hours for labor, units for materials.
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+    PatchedEstimateUpdateRequest:
+      type: object
+      properties:
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          description: Percent.
+        notes:
+          type: string
+          description: 'Shown to the customer: scope, exclusions, validity.'
+    PatchedMemberRequest:
+      type: object
+      description: A membership from an organization's point of view.
+      properties:
+        role:
+          $ref: '#/components/schemas/RoleEnum'
+        is_active:
+          type: boolean
+    PatchedOrganizationRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        timezone:
+          type: string
+          minLength: 1
+          maxLength: 64
+        default_tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+          description: Percent applied to new estimates.
+    PatchedServiceCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        is_active:
+          type: boolean
+    PatchedServiceLocationRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          description: e.g. "Head office", "Warehouse 2"
+          maxLength: 80
+        address_line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address_line2:
+          type: string
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        postal_code:
+          type: string
+          maxLength: 20
+        access_notes:
+          type: string
+          description: Gate codes, parking, site contact.
+        is_archived:
+          type: boolean
+    PatchedServiceRequestRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          minLength: 1
+          description: The problem as reported by the customer.
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        customer:
+          type: string
+          format: uuid
+        location:
+          type: string
+          format: uuid
+        category:
+          type: string
+          format: uuid
+          nullable: true
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+    PriorityEnum:
+      enum:
+      - low
+      - normal
+      - high
+      - urgent
+      type: string
+      description: |-
+        * `low` - Low
+        * `normal` - Normal
+        * `high` - High
+        * `urgent` - Urgent
+    ReasonRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          default: ''
+    RequestStatusEnum:
+      enum:
+      - open
+      - estimating
+      - approved
+      - converted
+      - cancelled
+      type: string
+      description: |-
+        * `open` - Open
+        * `estimating` - Estimating
+        * `approved` - Estimate approved
+        * `converted` - Converted to work order
+        * `cancelled` - Cancelled
+    RoleEnum:
+      enum:
+      - owner
+      - manager
+      - technician
+      type: string
+      description: |-
+        * `owner` - Owner
+        * `manager` - Manager
+        * `technician` - Technician
+    ScheduleInputRequest:
+      type: object
+      properties:
+        scheduled_start:
+          type: string
+          format: date-time
+        scheduled_end:
+          type: string
+          format: date-time
+      required:
+      - scheduled_end
+      - scheduled_start
+    ServiceCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+    ServiceCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        is_active:
+          type: boolean
+      required:
+      - name
+    ServiceLocation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        label:
+          type: string
+          description: e.g. "Head office", "Warehouse 2"
+          maxLength: 80
+        address_line1:
+          type: string
+          maxLength: 200
+        address_line2:
+          type: string
+          maxLength: 200
+        city:
+          type: string
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        postal_code:
+          type: string
+          maxLength: 20
+        access_notes:
+          type: string
+          description: Gate codes, parking, site contact.
+        is_archived:
+          type: boolean
+        one_line:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - address_line1
+      - city
+      - created_at
+      - id
+      - label
+      - one_line
+    ServiceLocationRequest:
+      type: object
+      properties:
+        label:
+          type: string
+          minLength: 1
+          description: e.g. "Head office", "Warehouse 2"
+          maxLength: 80
+        address_line1:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address_line2:
+          type: string
+          maxLength: 200
+        city:
+          type: string
+          minLength: 1
+          maxLength: 100
+        region:
+          type: string
+          maxLength: 100
+        postal_code:
+          type: string
+          maxLength: 20
+        access_notes:
+          type: string
+          description: Gate codes, parking, site contact.
+        is_archived:
+          type: boolean
+      required:
+      - address_line1
+      - city
+      - label
+    ServiceRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/RequestStatusEnum'
+          readOnly: true
+        status_display:
+          type: string
+          readOnly: true
+        title:
+          type: string
+          maxLength: 150
+        description:
+          type: string
+          description: The problem as reported by the customer.
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        customer:
+          type: string
+          format: uuid
+        customer_detail:
+          allOf:
+          - $ref: '#/components/schemas/CustomerSummary'
+          readOnly: true
+        location:
+          type: string
+          format: uuid
+        location_detail:
+          allOf:
+          - $ref: '#/components/schemas/ServiceLocation'
+          readOnly: true
+        category:
+          type: string
+          format: uuid
+          nullable: true
+        category_name:
+          type: string
+          readOnly: true
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+        owner_detail:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        cancel_reason:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - cancel_reason
+      - category_name
+      - created_at
+      - customer
+      - customer_detail
+      - description
+      - id
+      - location
+      - location_detail
+      - number
+      - owner_detail
+      - reference
+      - status
+      - status_display
+      - title
+      - updated_at
+    ServiceRequestRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          minLength: 1
+          description: The problem as reported by the customer.
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        customer:
+          type: string
+          format: uuid
+        location:
+          type: string
+          format: uuid
+        category:
+          type: string
+          format: uuid
+          nullable: true
+        owner:
+          type: string
+          format: uuid
+          nullable: true
+      required:
+      - customer
+      - description
+      - location
+      - title
+    SignUpRequest:
+      type: object
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          minLength: 1
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+        organization_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+      required:
+      - email
+      - full_name
+      - organization_name
+      - password
+    Transition:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        action:
+          type: string
+          maxLength: 32
+        from_status:
+          $ref: '#/components/schemas/WorkOrderStatusEnum'
+        to_status:
+          $ref: '#/components/schemas/WorkOrderStatusEnum'
+        reason:
+          type: string
+        actor:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - action
+      - actor
+      - created_at
+      - from_status
+      - id
+      - to_status
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        full_name:
+          type: string
+          maxLength: 150
+      required:
+      - email
+      - full_name
+      - id
+    UserRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+        full_name:
+          type: string
+          minLength: 1
+          maxLength: 150
+      required:
+      - email
+      - full_name
+    WorkNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        body:
+          type: string
+        author:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - author
+      - body
+      - created_at
+      - id
+    WorkNoteRequest:
+      type: object
+      properties:
+        body:
+          type: string
+          minLength: 1
+      required:
+      - body
+    WorkOrderDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        title:
+          type: string
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/WorkOrderStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        customer_name:
+          type: string
+          readOnly: true
+        location_summary:
+          type: string
+          readOnly: true
+        technician:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        scheduled_start:
+          type: string
+          format: date-time
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          nullable: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        description:
+          type: string
+          description: Instructions for the technician.
+        service_request:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        estimate:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          readOnly: true
+        customer:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        location:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        completion_notes:
+          type: string
+        cancel_reason:
+          type: string
+        labor_entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LaborEntry'
+          readOnly: true
+        material_entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/MaterialEntry'
+          readOnly: true
+        notes:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkNote'
+          readOnly: true
+        transitions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transition'
+          readOnly: true
+        allowed_actions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        can_record_work:
+          type: boolean
+          readOnly: true
+        can_add_note:
+          type: boolean
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - allowed_actions
+      - can_add_note
+      - can_record_work
+      - created_at
+      - customer
+      - customer_name
+      - estimate
+      - id
+      - is_overdue
+      - labor_entries
+      - location
+      - location_summary
+      - material_entries
+      - notes
+      - number
+      - reference
+      - service_request
+      - status_display
+      - technician
+      - title
+      - transitions
+      - updated_at
+    WorkOrderList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        title:
+          type: string
+          maxLength: 150
+        status:
+          $ref: '#/components/schemas/WorkOrderStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        customer_name:
+          type: string
+          readOnly: true
+        location_summary:
+          type: string
+          readOnly: true
+        technician:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        scheduled_start:
+          type: string
+          format: date-time
+          nullable: true
+        scheduled_end:
+          type: string
+          format: date-time
+          nullable: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer_name
+      - id
+      - is_overdue
+      - location_summary
+      - number
+      - reference
+      - status_display
+      - technician
+      - title
+    WorkOrderStatusEnum:
+      enum:
+      - draft
+      - scheduled
+      - assigned
+      - in_progress
+      - on_hold
+      - awaiting_review
+      - completed
+      - closed
+      - cancelled
+      type: string
+      description: |-
+        * `draft` - Draft
+        * `scheduled` - Scheduled
+        * `assigned` - Assigned
+        * `in_progress` - In progress
+        * `on_hold` - On hold
+        * `awaiting_review` - Awaiting review
+        * `completed` - Completed
+        * `closed` - Closed
+        * `cancelled` - Cancelled
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid
