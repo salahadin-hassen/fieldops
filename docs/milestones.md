@@ -18,3 +18,12 @@ Milestone 3 is done for everything that can be checked without a deployment: eve
 `security.md` checklist that can be verified locally is ticked with its evidence. Four items need
 a deployed host or a pushed repository (headers on the host, TLS and HSTS, CI on GitHub, a
 backup drill) and stay open for Milestone 4. The Milestone 3 decision is ADR-0010 (invitations).
+
+Milestone 4 is in progress. Done locally: backup, restore and a restore drill
+(`scripts/backup-db.sh`, `restore-db.sh`, `restore-drill.sh`); a TLS front end (Caddy,
+`docker-compose.tls.yml`); a read-only deployment verifier (`scripts/verify-deployment.sh`), now
+also used by the CI compose job; and a production rehearsal (`scripts/prod-rehearsal.sh`) that
+found and fixed two real defects: security headers missing on the app page and assets, and query
+strings in gunicorn and nginx access logs. Still open, and waiting on decisions: the host, the
+domain, and pushing the repository so CI runs. The exit criterion (e2e against the deployed URL)
+is not met.

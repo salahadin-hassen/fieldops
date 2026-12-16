@@ -1,0 +1,25 @@
+# TLS front for a single VM (docker-compose.tls.yml). Caddy obtains and renews a Let's Encrypt
+# certificate for $FIELDOPS_DOMAIN and redirects HTTP to HTTPS on its own.
+{
+	email {$ACME_EMAIL}
+}
+
+{$FIELDOPS_DOMAIN} {
+	encode zstd gzip
+	# Caddy replaces any X-Forwarded-For sent by the client with the real client address and sets
+	# X-Forwarded-Proto=https, which Django trusts through SECURE_PROXY_SSL_HEADER.
+	reverse_proxy web:8080
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					delete *
+				}
+				request>headers>Cookie delete
+				request>headers>Authorization delete
+			}
+		}
+	}
+}

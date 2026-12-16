@@ -13,7 +13,8 @@ Customer request → Estimate → Customer approval → Work order → Schedule 
 
 Milestones 1 (core workflow), 2 (scheduling, invoicing, payments, notifications) and 3
 (hardening, invitations) are **implemented and verified locally**. Milestone 4 (deployment) is
-planned in [docs/milestones.md](docs/milestones.md). The security checklist in
+**in progress**: the production configuration, backups and a deployment verifier are built and
+rehearsed locally, but nothing has been deployed (see [docs/deployment.md](docs/deployment.md)). The security checklist in
 [docs/security.md](docs/security.md#security-checklist) lists what is verified and what is open.
 
 | Verified on this machine | Not verified |
@@ -22,7 +23,7 @@ planned in [docs/milestones.md](docs/milestones.md). The security checklist in
 | 26 frontend unit tests, strict TypeScript, production build with route-level code splitting | The Celery worker against a real Redis broker. Locally tasks run eagerly |
 | 6 Playwright end-to-end tests: request through invoice, payment and close in the UI; invitation by link; cross-org isolation; invalid transitions; time off on the schedule board; mobile layout | GitHub Actions has not run yet. The repository has not been pushed |
 | `manage.py check --deploy` with production settings; OpenAPI schema validates with no warnings; `pip-audit` and `npm audit` report 0 findings | Real email delivery. The default backend prints emails; no SMTP provider is configured |
-| | Any deployment. Nothing has been deployed |
+| Production rehearsal: production settings behind a stand-in edge with the real security-header config; deployment verifier passes and all 6 e2e tests pass. Backup → restore drill on the dev database: every table's row count matches | Any deployment, TLS, real nginx and Caddy. Nothing has been deployed |
 
 ## What it does today
 

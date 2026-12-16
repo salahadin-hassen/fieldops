@@ -91,12 +91,14 @@ jobs:
           sed -i "s/^DJANGO_ALLOWED_HOSTS=.*/DJANGO_ALLOWED_HOSTS=localhost/; s/^DJANGO_SECURE_SSL_REDIRECT=.*//" .env
           echo "DJANGO_SECURE_SSL_REDIRECT=false" >> .env
           docker compose up -d --build --wait backend web worker beat
-      - name: Smoke test through nginx
+      - name: Smoke test through nginx (headers on the page, assets and API; readiness; cookies; admin path)
         run: |
-          curl -fsS http://localhost:8080/readyz
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/auth/me/)" = "401"
-          curl -fsSI http://localhost:8080/ | grep -qi content-security-policy
+          scripts/verify-deployment.sh --local http://localhost:8080
+      - name: Backup and restore inside the stack
+        run: |
+          BACKUP_VIA=compose scripts/backup-db.sh /tmp/backups
+          ls -l /tmp/backups
       - name: Worker is connected to Redis and has the notification tasks
         run: |
           docker compose exec -T worker celery -A config inspect registered --timeout 10 | grep -q notifications.deliver

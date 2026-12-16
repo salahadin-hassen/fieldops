@@ -6,6 +6,9 @@
 | Frontend unit (Vitest + RTL) | `cd frontend && npm test` | nothing | 26 |
 | End to end (Playwright) | `cd frontend && npx playwright test` | dev DB cluster running; starts its own servers | 6 |
 | Against a deployment | `E2E_BASE_URL=https://… npx playwright test` | a deployed instance that allows sign-up | 6 |
+| Production rehearsal | `scripts/prod-rehearsal.sh` | dev DB cluster running; built frontend deps | verifier + 6 e2e |
+| Deployment verifier | `scripts/verify-deployment.sh [--local] <url>` | a running stack (read-only) | ~20 checks |
+| Restore drill | `scripts/restore-drill.sh` | dev DB cluster running | row counts of every table |
 
 pytest creates `test_fieldops` and reuses it between runs (`--reuse-db`). Add `--create-db`
 after changing migrations. Playwright **drops and recreates** the dedicated `fieldops_e2e`

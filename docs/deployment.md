@@ -1,41 +1,98 @@
 # Deployment
 
-> **Status:** the Compose stack below has **not** been run on the authoring machine, which has no
-> Docker. The CI job `compose` builds it and smoke-tests it through nginx. Until that job has passed
-> on GitHub, treat this guide as unverified. Nothing has been deployed to any host.
+> **Status (Milestone 4, in progress):** nothing has been deployed. The production
+> configuration has been rehearsed locally without Docker (see "Local rehearsal"). The Docker
+> images, Compose files and Caddy have **not** been run anywhere yet: the authoring machine has no
+> Docker, and CI has not run because the repository has not been pushed.
 
-## Topology
+## Topology (single VM)
 
 ```
-Internet ─TLS─▶ host proxy / load balancer (sets X-Forwarded-Proto)
-                 └─▶ web (nginx :8080): SPA + CSP headers, proxies /api, /admin, /healthz, /readyz
-                       └─▶ backend (gunicorn, 3 workers :8000) ─▶ db (PostgreSQL 16), redis (cache)
-                 migrate: one-shot `manage.py migrate` before the backend starts
+Internet ─▶ caddy :80/:443   TLS (Let's Encrypt, auto-renewed), HTTP→HTTPS redirect     [docker-compose.tls.yml]
+             └─▶ web :8080   nginx: SPA, security headers, proxies /api /admin /static /healthz /readyz
+                   └─▶ backend :8000   gunicorn (3 workers), Django
+                         ├─▶ db       PostgreSQL 16 (volume pgdata: the only state worth backing up)
+                         └─▶ redis    cache, throttle counters, Celery broker (no persistence)
+                 worker, beat   Celery: notification delivery, sweeper, idempotency purge
+                 migrate        one-shot `manage.py migrate` before backend and worker start
 ```
 
-## Steps (single VM)
+Why one VM with Compose: it runs the exact artefacts CI builds and smoke-tests, needs no
+platform-specific configuration, and fits on a small instance. A managed platform (PaaS) can run
+the same images, but each needs its own service definitions, and its own pricing to check.
 
-1. Install Docker and the Compose plugin. Point DNS at the VM and terminate TLS in front of
-   port 8080, for example with Caddy or a cloud load balancer.
-2. `cp .env.example .env` and fill in real values: a long random `DJANGO_SECRET_KEY`, a strong
-   `POSTGRES_PASSWORD`, your domain in `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`,
-   and a non-guessable `DJANGO_ADMIN_URL`. Keep `.env` out of Git.
-3. `docker compose up -d --build`. The `migrate` service applies migrations before `backend` starts.
-4. Verify: `curl https://your.domain/readyz` should return `{"status": "ok", "database": "ok"}`.
-5. Run the end-to-end suite against it:
-   `cd frontend && E2E_BASE_URL=https://your.domain npx playwright test`.
-6. Optional demo organization: `docker compose run --rm backend python manage.py seed_demo --allow-production`.
+## First deployment
+
+1. A Linux VM with Docker and the Compose plugin (v2.24+, for `!reset`). Open ports 80 and 443
+   only. Point a DNS `A`/`AAAA` record for your domain at it.
+2. `cp .env.example .env`, then set real values. Production refuses to start with placeholders:
+   - `DJANGO_SECRET_KEY`: `openssl rand -hex 32`
+   - `POSTGRES_PASSWORD`: `openssl rand -hex 16`
+   - `DJANGO_ALLOWED_HOSTS=your.domain`, `DJANGO_CSRF_TRUSTED_ORIGINS=https://your.domain`,
+     `APP_BASE_URL=https://your.domain`
+   - `DJANGO_ADMIN_URL`: a non-guessable path, for example `ops-$(openssl rand -hex 6)/`
+   - `FIELDOPS_DOMAIN=your.domain`, `ACME_EMAIL=…` and `DJANGO_NUM_PROXIES=2` (Caddy + nginx)
+   - Email: leave `EMAIL_BACKEND=console` until an email provider is approved; invitation links
+     are then shared by hand (see ADR-0010).
+
+   `chmod 600 .env` and keep it out of Git.
+3. `docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`
+4. Verify (read-only checks: TLS, redirect, headers on page, assets and API, readiness, cookie
+   flags, admin path): `scripts/verify-deployment.sh https://your.domain`
+5. End to end against the real host. This creates test organizations whose emails end in
+   `.invalid`: `cd frontend && E2E_BASE_URL=https://your.domain npx playwright test`
+6. Optional, clearly labelled demo data:
+   `docker compose run --rm backend python manage.py seed_demo --allow-production`
+
+## Updating
+
+`git pull && docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`.
+`migrate` runs before the new backend starts. Migrations are forward-only. When one is not
+additive, deploy code that works with both schemas first. Take a backup before any deploy that
+includes migrations.
+
+## Backups and restore
+
+- **Take one:** `BACKUP_VIA=compose scripts/backup-db.sh /var/backups/fieldops` writes
+  `fieldops-<UTC>.dump` (pg_dump custom format) and a `.sha256`. Files are mode 600: they contain
+  customer personal data.
+- **Schedule:** for example a nightly cron entry
+  `15 2 * * * cd /srv/fieldops && BACKUP_VIA=compose scripts/backup-db.sh /var/backups/fieldops`.
+  Copy the files off the VM (another region or provider), and delete old ones on a schedule you
+  have decided on (for example 30 daily copies).
+- **Restore:** `scripts/restore-db.sh <file>.dump fieldops_restored_<date>` restores into a **new**
+  database and verifies the checksum first. It never drops or overwrites a database. Point
+  `POSTGRES_DB` at the restored database and restart `backend`, `worker` and `beat` once you have
+  checked it.
+- **Drill:** `scripts/restore-drill.sh` backs up, restores into a scratch database, compares every
+  table's row count, checks that the extensions, the audit trigger (still blocking `UPDATE`) and
+  the exclusion constraints survived, confirms no migrations are pending, then drops only the
+  scratch database. It was run on the development database on 2026-12-16: 34 tables, row counts
+  equal. Run it against production after the first deployment and then regularly.
+
+## Local rehearsal (no Docker needed)
+
+`scripts/prod-rehearsal.sh` runs the production configuration locally and checks it:
+- the minified frontend build;
+- a new scratch database;
+- gunicorn with `DJANGO_ENV=production`, a random secret key and a random admin path;
+- `scripts/rehearsal/edge.py`, a stand-in for the nginx container that applies the real
+  `frontend/security-headers.conf` and the same routing.
+
+It then runs `verify-deployment.sh --local`, checks that the verifier *fails* against gunicorn
+alone, runs the whole Playwright suite, and checks that no query strings reached the server
+logs. Last run, 2026-12-16: all checks and 6 of 6 end-to-end tests passed.
+
+What it does **not** prove: nginx itself (the config was only parsed with `crossplane`), Caddy,
+TLS, the Docker images, Redis or the Celery worker against a real broker.
 
 ## Operations
 
-- **Logs:** JSON on stdout (`docker compose logs backend`). Each line includes `request_id`, the
-  route template, status, duration, user ID and org ID. Responses echo `X-Request-ID`.
-- **Health:** `/healthz` (process) and `/readyz` (database and migrations). Wire both into your
-  load balancer.
-- **Backups:** the database is the only stateful service. Schedule `pg_dump` (or use a managed
-  Postgres) and test a restore. Redis holds only cache data.
-- **Migrations:** always forward-only in production. Deploy code that works with both the old and
-  new schema when a migration is not additive.
-- **Secrets:** environment only. Rotate `DJANGO_SECRET_KEY` by deploying a new value; this logs everyone out.
-- **HSTS preload:** this is deliberately off. Enable `SECURE_HSTS_PRELOAD` only once you are sure
-  the whole domain will be HTTPS-only for good.
+- **Logs:** JSON on stdout. Read them with `docker compose logs backend web worker`. Requests
+  carry `request_id`, which nginx and Django share, plus the route template, status and duration.
+  No log line contains a query string: gunicorn's access log is off, and nginx and Caddy log the
+  path only.
+- **Health:** `/healthz` (process) and `/readyz` (database and migrations).
+- **Secrets:** environment only. Rotating `DJANGO_SECRET_KEY` logs everyone out.
+- **HSTS preload:** deliberately off. Enable `SECURE_HSTS_PRELOAD` only when the whole domain will
+  stay HTTPS-only for good.

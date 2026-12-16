@@ -1,4 +1,4 @@
-# Known limitations (through Milestone 3)
+# Known limitations (through Milestone 3, plus Milestone 4 so far)
 
 Stated plainly so nobody mistakes them for features.
 
@@ -38,6 +38,12 @@ Stated plainly so nobody mistakes them for features.
 - **The Celery worker has not run against a real Redis broker on the authoring machine** (no Redis
   there). Locally tasks run eagerly. The worker's start-up and task registration were checked,
   and the CI `compose` job checks that the worker answers `inspect registered`.
+- **Nothing has been deployed.** The production configuration ran only in a local rehearsal, with
+  a Python stand-in for nginx and no TLS. Real nginx was only parsed, and Caddy was not run.
+- **Backups are not automatic.** `scripts/backup-db.sh` must be scheduled (cron) and its output
+  copied off the VM by the operator. Retention is the operator's choice.
+- **Single VM, no high availability.** One database, no replica, no point-in-time recovery: data
+  since the last backup can be lost if the disk fails.
 - **Search is substring matching** (trigram-indexed), not ranked or typo-tolerant.
 - **Django admin static files** are not served by the production stack. The admin works but is
   unstyled. It is meant only for operators.

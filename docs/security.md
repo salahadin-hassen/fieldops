@@ -31,7 +31,7 @@
 | T10 | Session theft | `HttpOnly` session cookie, `Secure` in production, session key rotated at login, logout flushes the session, 2-week maximum age | Settings check (`manage.py check --deploy` in CI) |
 | T11 | XSS | React escapes by default. No `dangerouslySetInnerHTML`. CSP `default-src 'self'` set by nginx. The API returns JSON only | Code review, CSP header |
 | T12 | SQL injection | ORM only, with no raw SQL built from input. Search uses parameterised `icontains` | Code review |
-| T13 | PII in logs | The request logger records the path *route template*, status, IDs and duration only. No bodies, no query strings | Logging test |
+| T13 | PII in logs | The request logger records the path *route template*, status, IDs and duration only. No bodies, no query strings. gunicorn's access log is off; nginx logs JSON with `$uri` (no query string); Caddy's log filter deletes the query, `Cookie` and `Authorization` | Logging test; the production rehearsal greps its server logs for query strings |
 | T14 | Audit tampering | No update or delete API. Model `save()` refuses updates. A PostgreSQL trigger blocks `UPDATE`/`DELETE` on `audit_auditevent` | Audit test |
 | T15 | Secrets in the repository, or placeholders in production | Settings read from the environment. `.env.example` holds placeholders only. Production refuses to start without `DJANGO_SECRET_KEY`, or with a secret key or database password that contains `change-me` or is too short | `test_settings_guard.py` |
 | T16 | Vulnerable dependencies | Pinned versions. CI runs `pip-audit --strict` (runtime and dev requirements) and `npm audit --audit-level=moderate` (including dev tools, which run in CI), and **fails the build** on findings. Dependabot opens weekly update PRs | Local run 2026-12-16: 0 findings each, after upgrading zod 3→4 (high, GHSA-mrhx-c7xc-m3w5) and vitest 3→5 (critical, dev only) |
@@ -85,10 +85,10 @@ left open for Milestone 4. They are not claimed.
 - [x] Bounded query counts and indexed search: query-count and index tests
 - [x] No file uploads accepted
 - [x] Rate limits reviewed and documented (table above)
-- [ ] CSP and security headers observed on the deployed host (configured in `frontend/nginx.conf`; only the CI compose job, which has never run, checks them)
-- [ ] TLS and HSTS on the real domain
+- [ ] CSP and security headers observed on the deployed host. Configured in `frontend/security-headers.conf`, included in every nginx location (an M4 fix: before it, `add_header` in a location dropped them on the app page and assets). Checked on page, asset and API by `scripts/verify-deployment.sh`, so far only against the local stand-in edge in `scripts/prod-rehearsal.sh`
+- [ ] TLS and HSTS on the real domain (Caddy config in `deploy/Caddyfile`; `verify-deployment.sh` checks certificate, redirect and HSTS once there is a host)
 - [ ] CI pipeline green on GitHub (never run: the repository has not been pushed)
-- [ ] Backup and restore drill for the production database
+- [ ] Backup and restore drill for the production database. The scripts exist and the drill passed on the development database on 2026-12-16 (`scripts/restore-drill.sh`); it has not run against production, which does not exist yet
 
 ## Session and cookie settings (production)
 

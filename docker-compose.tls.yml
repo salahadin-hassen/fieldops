@@ -1,0 +1,23 @@
+# Adds HTTPS on a single VM:  docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+# Needs DNS for FIELDOPS_DOMAIN pointing at the VM and ports 80/443 open. Set in .env:
+#   FIELDOPS_DOMAIN=fieldops.example.com  ACME_EMAIL=you@example.com  DJANGO_NUM_PROXIES=2
+services:
+  web:
+    ports: !reset []   # only Caddy is reachable from outside
+
+  caddy:
+    image: caddy:2.10-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      FIELDOPS_DOMAIN: ${FIELDOPS_DOMAIN:?set FIELDOPS_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
