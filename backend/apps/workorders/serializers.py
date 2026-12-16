@@ -6,7 +6,7 @@ from apps.identity.models import Membership, Role
 from apps.servicedesk.serializers import MembershipRefSerializer
 
 from . import state
-from .models import LaborEntry, MaterialEntry, WorkNote, WorkOrder, WorkOrderStatus, WorkOrderTransition
+from .models import LaborEntry, MaterialEntry, TimeOff, WorkNote, WorkOrder, WorkOrderStatus, WorkOrderTransition
 
 OVERDUE_STATES = {
     WorkOrderStatus.SCHEDULED,
@@ -113,6 +113,7 @@ class WorkOrderDetailSerializer(WorkOrderListSerializer):
     allowed_actions = serializers.SerializerMethodField()
     can_record_work = serializers.SerializerMethodField()
     can_add_note = serializers.SerializerMethodField()
+    invoice = serializers.SerializerMethodField()
 
     class Meta(WorkOrderListSerializer.Meta):
         fields = [
@@ -134,6 +135,7 @@ class WorkOrderDetailSerializer(WorkOrderListSerializer):
             "allowed_actions",
             "can_record_work",
             "can_add_note",
+            "invoice",
             "updated_at",
         ]
 
@@ -151,6 +153,15 @@ class WorkOrderDetailSerializer(WorkOrderListSerializer):
         if obj.estimate_id is None or not self._is_manager():
             return None
         return {"id": str(obj.estimate_id), "reference": obj.estimate.reference}
+
+    def get_invoice(self, obj) -> dict | None:
+        """The invoice that is not void, for managers: closing is gated on it being paid (ADR-0008)."""
+        if not self._is_manager():
+            return None
+        invoice = obj.invoices.exclude(status="void").first()
+        if invoice is None:
+            return None
+        return {"id": str(invoice.pk), "reference": invoice.reference, "status": invoice.status}
 
     def get_customer(self, obj) -> dict:
         customer = obj.service_request.customer
@@ -195,3 +206,20 @@ class AssignInputSerializer(serializers.Serializer):
 class ActionInputSerializer(serializers.Serializer):
     reason = serializers.CharField(allow_blank=True, default="")
     completion_notes = serializers.CharField(allow_blank=True, default="")
+
+
+class TimeOffSerializer(serializers.ModelSerializer):
+    technician = OrgScopedRelatedField(model=Membership, extra_filter={"is_active": True, "role": Role.TECHNICIAN})
+    technician_name = serializers.CharField(source="technician.user.full_name", read_only=True)
+
+    class Meta:
+        model = TimeOff
+        fields = ["id", "technician", "technician_name", "starts_at", "ends_at", "reason", "created_at", "cancelled_at"]
+        read_only_fields = ["id", "created_at", "cancelled_at"]
+
+    def validate(self, attrs):
+        if attrs["ends_at"] <= attrs["starts_at"]:
+            raise serializers.ValidationError({"ends_at": ["Must be after the start."]})
+        if not attrs["reason"].strip():
+            raise serializers.ValidationError({"reason": ["This field may not be blank."]})
+        return attrs

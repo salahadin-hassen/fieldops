@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from django.db.models import Prefetch
 from django.utils import timezone
@@ -12,17 +12,18 @@ from rest_framework.views import APIView
 
 from apps.core.params import uuid_param
 from apps.core.tenancy import EVERYONE, MANAGERS, OrgScopedMixin
-from apps.identity.models import Role
+from apps.identity.models import Membership, Role
 from apps.servicedesk.models import Estimate, EstimateStatus, RequestStatus, ServiceRequest
 
 from . import services
-from .models import LaborEntry, MaterialEntry, WorkNote, WorkOrder, WorkOrderStatus, WorkOrderTransition
+from .models import LaborEntry, MaterialEntry, TimeOff, WorkNote, WorkOrder, WorkOrderStatus, WorkOrderTransition
 from .serializers import (
     ActionInputSerializer,
     AssignInputSerializer,
     LaborEntrySerializer,
     MaterialEntrySerializer,
     ScheduleInputSerializer,
+    TimeOffSerializer,
     WorkNoteSerializer,
     WorkOrderDetailSerializer,
     WorkOrderListSerializer,
@@ -254,5 +255,84 @@ class OverviewView(OrgScopedMixin, APIView):
                         WorkOrderStatus.ON_HOLD,
                     ],
                 ).count(),
+            }
+        )
+
+
+@extend_schema(
+    parameters=[OpenApiParameter("technician", str), OpenApiParameter("from", str), OpenApiParameter("to", str)]
+)
+class TimeOffViewSet(OrgScopedMixin, mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+    queryset = TimeOff.objects.none()
+    serializer_class = TimeOffSerializer
+    required_roles = {"*": MANAGERS}
+
+    def get_queryset(self):
+        qs = TimeOff.objects.filter(organization=self.organization, cancelled_at__isnull=True).select_related(
+            "technician__user"
+        )
+        params = self.request.query_params
+        technician = uuid_param(params, "technician")
+        if technician:
+            qs = qs.filter(technician_id=technician)
+        tz = timezone.get_current_timezone()
+        start = _date_param(params, "from")
+        if start:
+            qs = qs.filter(ends_at__gt=datetime.combine(start, time.min, tz))
+        end = _date_param(params, "to")
+        if end:
+            qs = qs.filter(starts_at__lte=datetime.combine(end, time.max, tz))
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.instance = services.add_time_off(self.membership, **serializer.validated_data)
+
+    @extend_schema(request=None, responses=TimeOffSerializer)
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, org_slug, pk):
+        return Response(TimeOffSerializer(services.cancel_time_off(self.membership, self.get_object())).data)
+
+
+class ScheduleView(OrgScopedMixin, APIView):
+    """Everything the schedule board needs for a date range in one call: technicians, their jobs
+    and their time off."""
+
+    required_roles = {"get": MANAGERS}
+
+    @extend_schema(
+        parameters=[OpenApiParameter("date", str, description="YYYY-MM-DD"), OpenApiParameter("days", int)],
+        responses={200: None},
+    )
+    def get(self, request, org_slug):
+        from apps.identity.serializers import MemberSerializer
+
+        day = _date_param(request.query_params, "date") or timezone.localdate()
+        try:
+            days = max(1, min(int(request.query_params.get("days", 1)), 7))
+        except ValueError as exc:
+            raise ValidationError({"days": ["Use a whole number of days (1–7)."]}) from exc
+        tz = timezone.get_current_timezone()
+        start = datetime.combine(day, time.min, tz)
+        end = start + timedelta(days=days)
+        technicians = (
+            Membership.objects.filter(organization=self.organization, role=Role.TECHNICIAN, is_active=True)
+            .select_related("user")
+            .order_by("user__full_name")
+        )
+        jobs = (
+            WorkOrder.objects.filter(organization=self.organization, scheduled_start__lt=end, scheduled_end__gt=start)
+            .exclude(status=WorkOrderStatus.CANCELLED)
+            .select_related("service_request__customer", "service_request__location", "assigned_technician__user")
+        )
+        leave = TimeOff.objects.filter(
+            organization=self.organization, cancelled_at__isnull=True, starts_at__lt=end, ends_at__gt=start
+        ).select_related("technician__user")
+        return Response(
+            {
+                "from": start.isoformat(),
+                "to": end.isoformat(),
+                "technicians": MemberSerializer(technicians, many=True).data,
+                "work_orders": WorkOrderListSerializer(jobs, many=True).data,
+                "time_off": TimeOffSerializer(leave, many=True).data,
             }
         )

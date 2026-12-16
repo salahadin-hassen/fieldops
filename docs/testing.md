@@ -2,10 +2,10 @@
 
 | Suite | Command | Needs | Count |
 |---|---|---|---|
-| Backend (pytest) | `cd backend && .venv/bin/pytest` | dev DB running (`scripts/dev-db.sh start`) | 153 |
-| Frontend unit (Vitest + RTL) | `cd frontend && npm test` | nothing | 14 |
-| End to end (Playwright) | `cd frontend && npx playwright test` | dev DB cluster running; starts its own servers | 4 |
-| Against a deployment | `E2E_BASE_URL=https://… npx playwright test` | a deployed instance that allows sign-up | 4 |
+| Backend (pytest) | `cd backend && .venv/bin/pytest` | dev DB running (`scripts/dev-db.sh start`) | 211 |
+| Frontend unit (Vitest + RTL) | `cd frontend && npm test` | nothing | 21 |
+| End to end (Playwright) | `cd frontend && npx playwright test` | dev DB cluster running; starts its own servers | 5 |
+| Against a deployment | `E2E_BASE_URL=https://… npx playwright test` | a deployed instance that allows sign-up | 5 |
 
 pytest creates `test_fieldops` and reuses it between runs (`--reuse-db`). Add `--create-db`
 after changing migrations. Playwright **drops and recreates** the dedicated `fieldops_e2e`
@@ -25,6 +25,12 @@ database on every run (`scripts/e2e-backend.sh`). It never touches `fieldops`.
 | Audit log is append-only, including the database trigger | `apps/audit/tests/test_audit.py` |
 | No PII in access logs; error envelope; OpenAPI served | `apps/core/tests/test_observability.py` |
 | The whole Milestone 1 journey through the API | `apps/workorders/tests/test_workflow.py` |
+| Invoice math (discount, tax, rounding), draft-only edits, issue rules, bill-to snapshot, one live invoice, void rules, close gated on payment, technician 403 | `apps/billing/tests/test_invoices.py` |
+| Payments: partial, overpayment, future date, void and status revert, closed-job guard | `apps/billing/tests/test_invoices.py` |
+| Idempotency: missing key, replay, key reuse with a different body, failure not stored, per-user scope, **two-thread double submit records one payment** | `apps/core/tests/test_idempotency.py` |
+| Notifications: enqueue on each event, dedupe, nothing sent on rollback, broker down at commit, backoff, dead letter after 5, manual retry only from failed, retry never repeats the business op, no addresses in logs | `apps/notifications/tests/test_notifications.py` |
+| Time off: conflicts in both directions, cancel frees the slot, schedule board payload | `apps/workorders/tests/test_availability.py` |
+| Payment form reuses one key across a retry after a dropped connection; close offered only when paid | `frontend/src/pages/Invoices.test.tsx`, `WorkOrderDetail.test.tsx` |
 | UI shows only server-allowed actions; conflict and 404 handling; validation | `frontend/src/**/*.test.tsx` |
 | The whole journey through the real UI; isolation; invalid transitions; mobile fit | `frontend/e2e/*.spec.ts` |
 

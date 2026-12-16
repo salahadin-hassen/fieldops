@@ -24,3 +24,24 @@ class NumberSequence(models.Model):
         seq.last_value += 1
         seq.save(update_fields=["last_value"])
         return seq.last_value
+
+
+class IdempotencyRecord(models.Model):
+    """Remembers the response to a client-keyed request so a retry replays it (ADR-0009)."""
+
+    organization = models.ForeignKey("identity.Organization", on_delete=models.CASCADE, related_name="+")
+    user = models.ForeignKey("identity.User", on_delete=models.CASCADE, related_name="+")
+    key = models.CharField(max_length=100)
+    endpoint = models.CharField(max_length=200, help_text="Method and route template the key was used on.")
+    request_hash = models.CharField(max_length=64)
+    response_status = models.PositiveSmallIntegerField()
+    response_body = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["organization", "user", "key"], name="uniq_idempotency_key"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.endpoint} {self.key}"

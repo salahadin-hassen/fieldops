@@ -17,7 +17,7 @@ const base: WorkOrder = {
   location: { id: "l-1", label: "Home", one_line: "1 Main St, Springfield", access_notes: "Side gate" },
   started_at: null, submitted_at: null, completed_at: null, completion_notes: "", cancel_reason: "",
   labor_entries: [], material_entries: [], notes: [], transitions: [], allowed_actions: [], can_record_work: false,
-  can_add_note: true,
+  can_add_note: true, invoice: null,
 };
 
 const at = { path: "/o/acme/work-orders/wo-1", pattern: "/o/:slug/work-orders/:id" };
@@ -84,5 +84,19 @@ describe("work order page", () => {
     mockApi({ "GET orgs/acme/work-orders/wo-1/": { status: 404, body: { error: { code: "not_found", message: "Not found.", fields: {} } } } });
     renderInOrg(<WorkOrderDetailPage />, { role: "technician", ...at });
     expect(await screen.findByRole("alert")).toHaveTextContent("doesn't exist, or you don't have access");
+  });
+
+  it("bills completed work and offers Close only once the invoice is paid", async () => {
+    const completed = { ...base, status: "completed" as const, status_display: "Completed", allowed_actions: ["close" as const] };
+    mockApi({ "GET orgs/acme/work-orders/wo-1/": { body: completed } });
+    const view = renderInOrg(<WorkOrderDetailPage />, at);
+    expect(await screen.findByRole("button", { name: "Create invoice" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close job" })).not.toBeInTheDocument();
+    view.unmount();
+
+    mockApi({ "GET orgs/acme/work-orders/wo-1/": { body: { ...completed, invoice: { id: "i-1", reference: "INV-1001", status: "paid" } } } });
+    renderInOrg(<WorkOrderDetailPage />, at);
+    expect(await screen.findByRole("button", { name: "Close job" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "INV-1001" })).toHaveAttribute("href", "/o/acme/invoices/i-1");
   });
 });

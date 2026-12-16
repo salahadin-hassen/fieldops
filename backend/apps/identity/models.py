@@ -51,13 +51,15 @@ class Organization(models.Model):
     default_tax_rate = models.DecimalField(
         max_digits=5, decimal_places=2, default=0, help_text="Percent applied to new estimates."
     )
+    payment_terms_days = models.PositiveSmallIntegerField(default=14, help_text="Invoice due date offset.")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.CheckConstraint(
                 condition=Q(default_tax_rate__gte=0) & Q(default_tax_rate__lte=100), name="org_tax_rate_range"
-            )
+            ),
+            models.CheckConstraint(condition=Q(payment_terms_days__lte=365), name="org_payment_terms_range"),
         ]
 
     def __str__(self) -> str:

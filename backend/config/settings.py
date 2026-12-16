@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     "apps.customers",
     "apps.servicedesk",
     "apps.workorders",
+    "apps.billing",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -183,7 +185,39 @@ SPECTACULAR_SETTINGS = {
         "EstimateStatusEnum": "apps.servicedesk.models.EstimateStatus",
         "RequestStatusEnum": "apps.servicedesk.models.RequestStatus",
         "RoleEnum": "apps.identity.models.Role",
+        "ApprovalMethodEnum": "apps.servicedesk.models.ApprovalMethod",
+        "LineKindEnum": "apps.servicedesk.models.LineKind",
+        "PaymentMethodEnum": "apps.billing.models.PaymentMethod",
+        "InvoiceStatusEnum": "apps.billing.models.InvoiceStatus",
+        "NotificationStatusEnum": "apps.notifications.models.NotificationStatus",
+        "NotificationKindEnum": "apps.notifications.models.NotificationKind",
     },
+}
+
+# --- Email ----------------------------------------------------------------------------------
+APP_BASE_URL = env("APP_BASE_URL", "http://127.0.0.1:5173")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "FieldOps <no-reply@fieldops.invalid>")
+_EMAIL_BACKENDS = {
+    "console": "django.core.mail.backends.console.EmailBackend",  # prints; sends nothing
+    "smtp": "django.core.mail.backends.smtp.EmailBackend",
+}
+EMAIL_BACKEND = _EMAIL_BACKENDS.get(env("EMAIL_BACKEND", "console"), env("EMAIL_BACKEND", "console"))
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 10
+
+# --- Celery (notification outbox, ADR-0006) ------------------------------------------------------
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", REDIS_URL or "memory://")
+# Without a broker (local dev, tests) tasks run inline after commit; production sets REDIS_URL.
+CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", default=not REDIS_URL)
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_BEAT_SCHEDULE = {
+    "sweep-due-notifications": {"task": "notifications.sweep", "schedule": 60.0},
 }
 
 # --- Logging ----------------------------------------------------------------------------------

@@ -25,6 +25,15 @@ const VERBS: Record<string, string> = {
   "work_order.cancel": "cancelled the work order",
   "work_order.labor_recorded": "recorded labor",
   "work_order.material_recorded": "recorded materials",
+  "invoice.created": "drafted the invoice",
+  "invoice.updated": "edited the invoice",
+  "invoice.issued": "issued the invoice",
+  "invoice.voided": "voided the invoice",
+  "invoice.payment_recorded": "recorded a payment",
+  "invoice.payment_voided": "voided a payment",
+  "time_off.added": "added time off",
+  "time_off.cancelled": "cancelled time off",
+  "notification.retried": "retried a failed notification",
   "customer.created": "added the customer",
   "customer.updated": "updated the customer",
   "customer.location_added": "added a location",
@@ -45,6 +54,7 @@ function detail(event: AuditEvent): string | null {
   if (typeof c.technician === "string") return c.technician;
   if (typeof c.by === "string") return `${c.by}, by ${String(c.method).replace("_", " ")}`;
   if (typeof c.hours === "string") return `${c.hours} h`;
+  if (typeof c.amount === "string") return `$${c.amount}${typeof c.method === "string" ? `, ${c.method.replace("_", " ")}` : ""}`;
   return null;
 }
 

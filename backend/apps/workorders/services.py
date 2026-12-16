@@ -11,6 +11,7 @@ from apps.audit.services import record
 from apps.core.errors import BusinessRuleViolation, Forbidden, InvalidTransition, ScheduleConflict
 from apps.core.models import NumberSequence
 from apps.identity.models import Membership, Role
+from apps.notifications import services as notifications
 
 from . import state
 from .models import (
@@ -18,6 +19,7 @@ from .models import (
     AssignmentRecord,
     LaborEntry,
     MaterialEntry,
+    TimeOff,
     WorkNote,
     WorkOrder,
     WorkOrderStatus,
@@ -63,9 +65,11 @@ def _check(action: str, work_order: WorkOrder, membership, reason: str = "") -> 
     return transition
 
 
-def _save_transition(membership, work_order: WorkOrder, action: str, from_status: str, reason: str = "", changes=None):
+def _save_transition(
+    membership, work_order: WorkOrder, action: str, from_status: str, reason: str = "", changes=None
+) -> WorkOrderTransition:
     work_order.save()
-    WorkOrderTransition.objects.create(
+    transition = WorkOrderTransition.objects.create(
         organization=membership.organization,
         work_order=work_order,
         action=action,
@@ -85,6 +89,7 @@ def _save_transition(membership, work_order: WorkOrder, action: str, from_status
             **(changes or {}),
         },
     )
+    return transition
 
 
 def _save_with_conflict_guard(work_order: WorkOrder) -> None:
@@ -112,6 +117,23 @@ def _find_conflict(technician: Membership, start: datetime, end: datetime, exclu
     )
 
 
+def _check_time_off(technician: Membership, start: datetime, end: datetime) -> None:
+    """Time off lives in another table, so no exclusion constraint can span both; callers hold the
+    technician's row lock, which serializes this check against concurrent time-off creation."""
+    leave = (
+        TimeOff.objects.filter(technician=technician, cancelled_at__isnull=True, starts_at__lt=end, ends_at__gt=start)
+        .order_by("starts_at")
+        .first()
+    )
+    if leave is not None:
+        raise ScheduleConflict(
+            f"The technician is off ({leave.reason}) from {leave.starts_at:%Y-%m-%d %H:%M} "
+            f"to {leave.ends_at:%Y-%m-%d %H:%M} UTC.",
+            code="technician_unavailable",
+            extra={"time_off": {"id": str(leave.pk), "reason": leave.reason}},
+        )
+
+
 def _raise_conflict(conflict: WorkOrder) -> None:
     raise ScheduleConflict(
         f"The technician is already booked on {conflict.reference} "
@@ -136,6 +158,7 @@ def schedule(membership, work_order: WorkOrder, *, start: datetime, end: datetim
         conflict = _find_conflict(technician, start, end, work_order.pk)
         if conflict:
             _raise_conflict(conflict)
+        _check_time_off(technician, start, end)
     work_order.scheduled_start, work_order.scheduled_end = start, end
     if work_order.status == WorkOrderStatus.DRAFT:
         work_order.status = WorkOrderStatus.SCHEDULED
@@ -165,12 +188,13 @@ def assign(membership, work_order: WorkOrder, *, technician: Membership) -> Work
     conflict = _find_conflict(technician, work_order.scheduled_start, work_order.scheduled_end, work_order.pk)
     if conflict:
         _raise_conflict(conflict)
+    _check_time_off(technician, work_order.scheduled_start, work_order.scheduled_end)
     from_status = work_order.status
-    previous = work_order.assigned_technician_id
+    previous = work_order.assigned_technician
     work_order.assigned_technician = technician
     work_order.status = WorkOrderStatus.ASSIGNED
     _save_with_conflict_guard(work_order)
-    AssignmentRecord.objects.create(
+    assignment = AssignmentRecord.objects.create(
         organization=membership.organization,
         work_order=work_order,
         technician=technician,
@@ -185,6 +209,9 @@ def assign(membership, work_order: WorkOrder, *, technician: Membership) -> Work
         from_status,
         changes={"technician": technician.user.full_name, "reassigned": previous is not None},
     )
+    notifications.work_order_assigned(work_order, technician, assignment.pk)
+    if previous is not None:
+        notifications.work_order_unassigned(work_order, previous, assignment.pk)
     return work_order
 
 
@@ -193,10 +220,11 @@ def unassign(membership, work_order: WorkOrder) -> WorkOrder:
     work_order = _lock(membership, work_order)
     _check("unassign", work_order, membership)
     from_status = work_order.status
+    previous = work_order.assigned_technician
     work_order.assigned_technician = None
     work_order.status = WorkOrderStatus.SCHEDULED
     work_order.save()
-    AssignmentRecord.objects.create(
+    assignment = AssignmentRecord.objects.create(
         organization=membership.organization,
         work_order=work_order,
         technician=None,
@@ -205,6 +233,7 @@ def unassign(membership, work_order: WorkOrder) -> WorkOrder:
         assigned_by=membership,
     )
     _save_transition(membership, work_order, "unassign", from_status)
+    notifications.work_order_unassigned(work_order, previous, assignment.pk)
     return work_order
 
 
@@ -233,12 +262,33 @@ def perform(
         work_order.submitted_at = now
     elif action == "approve":
         work_order.completed_at = now
+    elif action == "close":
+        _require_paid_invoice(work_order)
     elif action == "cancel":
         work_order.cancel_reason = reason.strip()
 
     work_order.status = transition.to_state
-    _save_transition(membership, work_order, action, from_status, reason)
+    history = _save_transition(membership, work_order, action, from_status, reason)
+    if action == "submit":
+        notifications.work_order_ready_for_review(work_order, history.pk)
+    elif action == "request_rework":
+        notifications.work_order_rework(work_order, history.pk, reason.strip())
+    elif action == "cancel" and work_order.assigned_technician_id:
+        notifications.work_order_unassigned(work_order, work_order.assigned_technician, history.pk)
     return work_order
+
+
+def _require_paid_invoice(work_order: WorkOrder) -> None:
+    from apps.billing.models import InvoiceStatus
+
+    invoice = work_order.invoices.exclude(status=InvoiceStatus.VOID).first()
+    if invoice is None or invoice.status != InvoiceStatus.PAID:
+        state_text = (
+            "has no invoice" if invoice is None else f"has {invoice.reference} {invoice.get_status_display().lower()}"
+        )
+        raise InvalidTransition(
+            f"A job can be closed only once its invoice is paid; {work_order.reference} {state_text}."
+        )
 
 
 # --- Recording work ---------------------------------------------------------------------------
@@ -292,3 +342,63 @@ def add_note(membership, work_order: WorkOrder, *, body: str) -> WorkNote:
     return WorkNote.objects.create(
         organization=membership.organization, work_order=work_order, author=membership, body=body.strip()
     )
+
+
+# --- Availability -------------------------------------------------------------------------------
+
+
+@transaction.atomic
+def add_time_off(membership, *, technician: Membership, starts_at: datetime, ends_at: datetime, reason: str) -> TimeOff:
+    technician = (
+        Membership.objects.select_for_update()
+        .select_related("user")
+        .get(pk=technician.pk, organization=membership.organization)
+    )
+    clash = (
+        WorkOrder.objects.filter(
+            assigned_technician=technician,
+            status__in=ACTIVE_ASSIGNMENT_STATUSES,
+            scheduled_start__lt=ends_at,
+            scheduled_end__gt=starts_at,
+        )
+        .order_by("scheduled_start")
+        .first()
+    )
+    if clash is not None:
+        raise ScheduleConflict(
+            f"{technician.user.full_name} is booked on {clash.reference} during that time. Reassign it first.",
+            extra={"conflicting_work_order": {"id": str(clash.pk), "reference": clash.reference}},
+        )
+    try:
+        with transaction.atomic():
+            leave = TimeOff.objects.create(
+                organization=membership.organization,
+                technician=technician,
+                starts_at=starts_at,
+                ends_at=ends_at,
+                reason=reason.strip(),
+                created_by=membership,
+            )
+    except IntegrityError as exc:
+        if "time_off_no_overlap_per_technician" in str(exc):
+            raise ScheduleConflict("This overlaps time off already recorded for the technician.") from exc
+        raise
+    record(
+        membership,
+        "time_off.added",
+        leave,
+        label=technician.user.full_name,
+        changes={"starts_at": starts_at, "ends_at": ends_at, "reason": leave.reason},
+    )
+    return leave
+
+
+@transaction.atomic
+def cancel_time_off(membership, leave: TimeOff) -> TimeOff:
+    leave = TimeOff.objects.select_for_update().get(pk=leave.pk, organization=membership.organization)
+    if leave.cancelled_at is not None:
+        raise InvalidTransition("This time off is already cancelled.")
+    leave.cancelled_at = timezone.now()
+    leave.save(update_fields=["cancelled_at"])
+    record(membership, "time_off.cancelled", leave, label=leave.technician.user.full_name)
+    return leave

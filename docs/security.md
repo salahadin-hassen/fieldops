@@ -12,7 +12,8 @@
 1. **Browser ↔ API.** Everything from the client is untrusted, including org slugs, IDs, roles and statuses.
 2. **Tenant ↔ tenant.** Organizations share tables and must never see each other's rows.
 3. **Role ↔ role, within a tenant.** Technicians see only the work assigned to them.
-4. **App ↔ background workers** (Milestone 2). Tasks receive IDs only and re-read state from the database.
+4. **App ↔ background workers.** Tasks receive IDs only and re-read state from the database. The
+   broker (Redis) holds no business data, only notification ids.
 
 ## Threats and mitigations
 
@@ -34,7 +35,13 @@
 | T14 | Audit tampering | No update or delete API. Model `save()` refuses updates. A PostgreSQL trigger blocks `UPDATE`/`DELETE` on `audit_auditevent` | Audit test |
 | T15 | Secrets in the repository | Settings read from the environment. `.env.example` holds placeholders only. Production refuses to start without `DJANGO_SECRET_KEY` | Settings guard |
 | T16 | Vulnerable dependencies | Pinned versions. CI runs `pip-audit` and `npm audit --omit=dev` (Milestone 3 makes these blocking) | CI |
-| T17 | Malicious file uploads (Milestone 2 and later) | Not accepted in Milestone 1. Planned: size cap, content-type sniffing, private object storage, served through signed URLs | — |
+| T17 | Malicious file uploads | Not accepted yet. Planned: size cap, content-type sniffing, private object storage, served through signed URLs | — |
+| T18 | Duplicate payment from a double submit or a retried request | `Idempotency-Key` stored in the business transaction, unique per org and user; a concurrent duplicate blocks on the unique index and replays the winner (ADR-0009) | `test_idempotency.py`, including a two-thread race; Playwright double-click |
+| T19 | Payment larger than what is owed, or edits to a sent invoice | Row locks on work order then invoice; amount ≤ balance; issued invoices are frozen (409); payments are voided with a reason, never deleted; closed jobs' payments are final | `test_invoices.py` |
+| T20 | Technician sees prices or billing | Invoice and notification endpoints are manager-only; the work-order `invoice` and `estimate` fields are empty for technicians | `test_technicians_cannot_read_or_change_invoices`, isolation sweep |
+| T21 | A simulated payment presented as real | There is no payment-provider integration. The UI states that payments record money received outside FieldOps, and the card method is labelled "taken outside FieldOps" | Code review |
+| T22 | Email addresses or message bodies in logs | Delivery logs carry the notification id and kind only. The stored `last_error` is truncated and shown only to managers | `test_logs_do_not_contain_addresses` |
+| T23 | Notification retry repeats the business change | Only delivery is retried; the business transaction has already committed. A per-event `dedupe_key` prevents duplicate rows | `test_manual_retry_resends_only_the_message`, `test_same_business_event_is_never_queued_twice` |
 
 ## Session and cookie settings (production)
 

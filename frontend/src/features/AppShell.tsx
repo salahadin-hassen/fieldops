@@ -17,10 +17,13 @@ function Nav() {
         </NavLink>
       )}
       {isManager && <NavLink to={path("requests")} className={link}>Service requests</NavLink>}
+      {isManager && <NavLink to={path("schedule")} className={link}>Schedule</NavLink>}
       {isManager && <NavLink to={path("work-orders")} className={link}>Work orders</NavLink>}
+      {isManager && <NavLink to={path("invoices")} className={link}>Invoices</NavLink>}
       {isManager && <NavLink to={path("customers")} className={link}>Customers</NavLink>}
       {!isManager && <NavLink to={path("my-jobs")} className={link}>My jobs</NavLink>}
       {isManager && <NavLink to={path("activity")} className={link}>Activity</NavLink>}
+      {isManager && <NavLink to={path("notifications")} className={link}>Notifications</NavLink>}
       {isOwner && <NavLink to={path("team")} className={link}>Team</NavLink>}
     </nav>
   );

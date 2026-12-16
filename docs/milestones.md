@@ -11,3 +11,5 @@
 ## Status
 
 See the "Status" section of the README for what is actually done. This file is the plan.
+Milestones 1 and 2 meet their exit criteria (see `docs/testing.md`). The Milestone 2 decisions are
+ADR-0008 (invoicing) and ADR-0009 (idempotency keys).

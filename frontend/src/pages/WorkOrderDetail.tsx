@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, get, post } from "../api/client";
-import type { WorkOrder, WorkOrderAction } from "../api/types";
-import { Button } from "../components/ui/Button";
+import type { Invoice, WorkOrder, WorkOrderAction } from "../api/types";
+import { Button, ButtonLink } from "../components/ui/Button";
 import { SelectField, TextArea, TextField } from "../components/ui/Field";
 import { DefinitionList, Dialog, Section, Sheet } from "../components/ui/Layout";
 import { ErrorState, Loading, MutationError } from "../components/ui/States";
-import { OverdueFlag, PriorityText, WorkOrderStatusBadge } from "../components/ui/Status";
+import { InvoiceStatusBadge, OverdueFlag, PriorityText, WorkOrderStatusBadge } from "../components/ui/Status";
 import { useOrg } from "../features/session";
 import { ACTION_META, LIFECYCLE, lifecycleIndex } from "../features/workOrderActions";
 import { formatDateTime, formatWindow, toLocalInput, todayISO } from "../lib/format";
@@ -68,7 +68,9 @@ function DispatchPanel({ wo, onChange }: { wo: WorkOrder; onChange: (w: WorkOrde
   const canSchedule = wo.allowed_actions.includes("schedule");
   const canAssign = wo.allowed_actions.includes("assign");
   if (!canSchedule && !canAssign) return null;
-  const conflict = assign.error instanceof ApiError && assign.error.code === "schedule_conflict" ? assign.error : null;
+  const conflict = assign.error instanceof ApiError && ["schedule_conflict", "technician_unavailable"].includes(assign.error.code)
+      ? assign.error
+      : null;
   const conflictWo = conflict?.body.conflicting_work_order as { id: string; reference: string } | undefined;
 
   return (
@@ -129,6 +131,62 @@ function DispatchPanel({ wo, onChange }: { wo: WorkOrder; onChange: (w: WorkOrde
   );
 }
 
+const INVOICE_LABEL = { draft: "Draft", issued: "Issued", paid: "Paid", void: "Void" } as const;
+
+/** Completed work is billed here; the job closes only once its invoice is paid (ADR-0008). */
+function BillingPanel({ wo }: { wo: WorkOrder }) {
+  const { api, path, slug } = useOrg();
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const create = useMutation({
+    mutationFn: () => post<Invoice>(api("invoices/"), { work_order: wo.id }),
+    onSuccess: (inv) => {
+      client.invalidateQueries({ queryKey: [slug, "invoices"] });
+      navigate(path(`invoices/${inv.id}`));
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "already_exists" && typeof error.body.existing_id === "string") {
+        navigate(path(`invoices/${error.body.existing_id}`));
+      }
+    },
+  });
+  if (wo.status !== "completed" && wo.status !== "closed") return null;
+  const inv = wo.invoice;
+  const hint =
+    wo.status === "closed"
+      ? "Paid and closed."
+      : !inv
+        ? "Create the invoice from the approved estimate. You can adjust lines before issuing it."
+        : inv.status === "draft"
+          ? "Issue the invoice, then record the customer's payment."
+          : inv.status === "issued"
+            ? "Record the customer's payment. The job can be closed once the invoice is paid."
+            : "The invoice is paid. Close the job to finish it.";
+  return (
+    <Section title="Billing">
+      <Sheet className="flex flex-wrap items-center justify-between gap-4 p-4">
+        <div className="min-w-0">
+          {inv ? (
+            <p className="flex flex-wrap items-center gap-2">
+              <Link className="font-display text-[19px] font-semibold hover:underline" to={path(`invoices/${inv.id}`)}>{inv.reference}</Link>
+              <InvoiceStatusBadge status={inv.status} label={INVOICE_LABEL[inv.status]} />
+            </p>
+          ) : (
+            <p className="font-semibold">Not invoiced yet</p>
+          )}
+          <p className="text-sm text-steel">{hint}</p>
+          <MutationError error={create.error} />
+        </div>
+        {inv ? (
+          <ButtonLink to={path(`invoices/${inv.id}`)} variant={inv.status === "paid" ? "secondary" : "primary"}>Open invoice</ButtonLink>
+        ) : (
+          <Button variant="primary" busy={create.isPending} onClick={() => create.mutate()}>Create invoice</Button>
+        )}
+      </Sheet>
+    </Section>
+  );
+}
+
 type SimpleAction = keyof typeof ACTION_META;
 
 function ActionBar({ wo, onChange }: { wo: WorkOrder; onChange: (w: WorkOrder) => void }) {
@@ -144,7 +202,10 @@ function ActionBar({ wo, onChange }: { wo: WorkOrder; onChange: (w: WorkOrder) =
       setText("");
     },
   });
-  const actions = wo.allowed_actions.filter((a): a is SimpleAction => a in ACTION_META);
+  // "Close job" appears only once the invoice is paid; the server enforces the same rule.
+  const actions = wo.allowed_actions.filter(
+    (a): a is SimpleAction => a in ACTION_META && (a !== "close" || wo.invoice?.status === "paid"),
+  );
   if (actions.length === 0) return null;
   const meta = pending ? ACTION_META[pending] : null;
   return (
@@ -322,6 +383,7 @@ export function WorkOrderDetailPage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div>
+          {isManager && <BillingPanel wo={wo} />}
           {isManager && <DispatchPanel wo={wo} onChange={onChange} />}
           <Section title="Job">
             <Sheet className="p-4">

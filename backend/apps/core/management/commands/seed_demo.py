@@ -11,6 +11,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
+from apps.billing import services as billing
 from apps.customers import services as customers
 from apps.identity.models import Membership, Organization, Role, User
 from apps.identity.services import create_organization
@@ -161,6 +162,54 @@ class Command(BaseCommand):
         # 5. Approved estimate ready to convert.
         approved_job(
             2, "Duct cleaning", "Whole-home duct cleaning.", "low", maintenance, [("labor", "Duct cleaning", "4", "80")]
+        )
+
+        # 6–7. Yesterday's finished work: one invoiced and part-paid, one paid in full and closed.
+        yesterday10 = (today - timedelta(days=1)).replace(hour=10)
+
+        def finished_job(idx, title, lines, start):
+            _, est = approved_job(idx, title, "Demo job.", "normal", maintenance, lines)
+            job = desk.convert_to_work_order(dispatch, est)
+            wo.schedule(dispatch, job, start=start, end=start + timedelta(hours=2))
+            wo.assign(dispatch, job, technician=sam)
+            wo.perform(sam, job, "start")
+            wo.add_labor(sam, job, work_date=start.date(), hours=Decimal("2"), description=title)
+            wo.perform(sam, job, "submit", completion_notes="Completed; customer walked through the work.")
+            wo.perform(dispatch, job, "approve")
+            invoice = billing.create_invoice(dispatch, job)
+            return job, billing.issue_invoice(dispatch, invoice)
+
+        _, invoice = finished_job(3, "Ice machine descale", [("labor", "Descale and sanitize", "2", "95")], yesterday10)
+        billing.record_payment(
+            dispatch,
+            invoice,
+            amount=Decimal("100.00"),
+            method="check",
+            reference="DEMO-1001",
+            received_on=timezone.localdate(),
+        )
+        job, invoice = finished_job(
+            1,
+            "Filter change",
+            [("labor", "Replace filters", "1", "80"), ("material", "MERV-13 filter", "4", "14.75")],
+            yesterday10 + timedelta(hours=3),
+        )
+        billing.record_payment(
+            dispatch,
+            invoice,
+            amount=invoice.totals()["balance"],
+            method="card",
+            reference="DEMO (taken outside FieldOps)",
+            received_on=timezone.localdate(),
+        )
+        wo.perform(dispatch, job, "close")
+        # Alex is off tomorrow afternoon (shows on the schedule board, blocks assignment).
+        wo.add_time_off(
+            dispatch,
+            technician=alex,
+            starts_at=tomorrow9.replace(hour=13),
+            ends_at=tomorrow9.replace(hour=17),
+            reason="Refrigerant handling course (demo)",
         )
 
         self.stdout.write(self.style.SUCCESS(f"Demo organization created: /o/{org.slug}"))

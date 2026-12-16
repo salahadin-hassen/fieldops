@@ -117,9 +117,16 @@ class ServiceRequestViewSet(
     @extend_schema(responses=AuditEventSerializer(many=True))
     @action(detail=True, methods=["get"])
     def timeline(self, request, org_slug, pk):
-        """Audit events for the request, its estimates and its work orders, oldest first."""
+        """Audit events for the request, its estimates, work orders and invoices, oldest first."""
+        from apps.billing.models import Invoice  # billing depends on servicedesk, not the reverse
+
         sr = self.get_object()
-        ids = [sr.pk, *sr.estimates.values_list("pk", flat=True), *sr.work_orders.values_list("pk", flat=True)]
+        ids = [
+            sr.pk,
+            *sr.estimates.values_list("pk", flat=True),
+            *sr.work_orders.values_list("pk", flat=True),
+            *Invoice.objects.filter(work_order__service_request=sr).values_list("pk", flat=True),
+        ]
         events = AuditEvent.objects.filter(organization=self.organization, target_id__in=ids).order_by("created_at")
         return Response(AuditEventSerializer(events, many=True).data)
 

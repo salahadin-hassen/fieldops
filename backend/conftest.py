@@ -147,10 +147,42 @@ class Flow:
 
     def in_progress(self, **kw) -> dict:
         wo = self.assigned(**kw)
-        tech = self.org.client(self.org.tech)
+        tech = self.org.client(kw.get("technician") or self.org.tech)
         response = tech.post(self.org.url(f"work-orders/{wo['id']}/start/"))
         assert response.status_code == 200, response.json()
         return response.json()
+
+    def completed(self, **kw) -> dict:
+        wo = self.in_progress(**kw)
+        tech = self.org.client(kw.get("technician") or self.org.tech)
+        url = self.org.url(f"work-orders/{wo['id']}/")
+        assert (
+            tech.post(
+                url + "labor/", {"work_date": str(timezone.localdate()), "hours": "2", "description": "Repair"}
+            ).status_code
+            == 201
+        )
+        assert tech.post(url + "submit/", {"completion_notes": "Done"}).status_code == 200
+        response = self.mgr.post(url + "approve/")
+        assert response.status_code == 200, response.json()
+        return response.json()
+
+    def issued_invoice(self, **kw) -> dict:
+        wo = self.completed(**kw)
+        inv = self.mgr.post(self.org.url("invoices/"), {"work_order": wo["id"]})
+        assert inv.status_code == 201, inv.json()
+        response = self.mgr.post(self.org.url(f"invoices/{inv.json()['id']}/issue/"))
+        assert response.status_code == 200, response.json()
+        return response.json()
+
+    def pay(self, invoice: dict, amount: str, key: str | None = None):
+        import uuid as _uuid
+
+        return self.mgr.post(
+            self.org.url(f"invoices/{invoice['id']}/payments/"),
+            {"amount": amount, "method": "check", "reference": "1042", "received_on": str(timezone.localdate())},
+            HTTP_IDEMPOTENCY_KEY=key or str(_uuid.uuid4()),
+        )
 
 
 @pytest.fixture

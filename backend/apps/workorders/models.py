@@ -198,3 +198,35 @@ class WorkNote(models.Model):
 
     def __str__(self) -> str:
         return self.body[:40]
+
+
+class TimeOff(models.Model):
+    """A period when a technician cannot be assigned work (leave, training, sick day)."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey("identity.Organization", on_delete=models.PROTECT, related_name="+")
+    technician = models.ForeignKey("identity.Membership", on_delete=models.PROTECT, related_name="time_off")
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    reason = models.CharField(max_length=150)
+    created_by = models.ForeignKey("identity.Membership", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(ends_at__gt=models.F("starts_at")), name="time_off_window_valid"),
+            ExclusionConstraint(
+                name="time_off_no_overlap_per_technician",
+                expressions=[
+                    ("technician", RangeOperators.EQUAL),
+                    (TsTzRange("starts_at", "ends_at", models.Value("[)")), RangeOperators.OVERLAPS),
+                ],
+                condition=Q(cancelled_at__isnull=True),
+            ),
+        ]
+        indexes = [models.Index(fields=["organization", "technician", "starts_at"])]
+
+    def __str__(self) -> str:
+        return f"time off {self.starts_at:%Y-%m-%d}"

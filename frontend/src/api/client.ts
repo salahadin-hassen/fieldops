@@ -39,7 +39,7 @@ async function ensureCsrf() {
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
-export async function api<T>(method: Method, path: string, body?: unknown): Promise<T> {
+export async function api<T>(method: Method, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<T> {
   const unsafe = method !== "GET";
   if (unsafe) await ensureCsrf();
   let response: Response;
@@ -51,6 +51,7 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
         Accept: "application/json",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...(unsafe ? { "X-CSRFToken": decodeURIComponent(readCookie("csrftoken") ?? "") } : {}),
+        ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -74,7 +75,8 @@ export async function api<T>(method: Method, path: string, body?: unknown): Prom
 }
 
 export const get = <T>(path: string) => api<T>("GET", path);
-export const post = <T>(path: string, body: unknown = {}) => api<T>("POST", path, body);
+export const post = <T>(path: string, body: unknown = {}, headers?: Record<string, string>) =>
+  api<T>("POST", path, body, headers);
 export const patch = <T>(path: string, body: unknown) => api<T>("PATCH", path, body);
 export const del = <T>(path: string) => api<T>("DELETE", path);
 

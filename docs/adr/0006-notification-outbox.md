@@ -1,6 +1,6 @@
 # ADR-0006: Notifications through a transactional outbox, delivered by Celery
 
-Status: accepted (implementation in Milestone 2)
+Status: accepted (implemented in Milestone 2)
 
 ## Decision
 A business operation inserts `Notification(status=pending)` rows in its own transaction and

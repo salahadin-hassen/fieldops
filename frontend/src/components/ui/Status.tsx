@@ -1,4 +1,6 @@
-import type { EstimateStatus, Priority, RequestStatus, WorkOrderStatus } from "../../api/types";
+import type {
+  EstimateStatus, InvoiceStatus, NotificationStatus, Priority, RequestStatus, WorkOrderStatus,
+} from "../../api/types";
 
 type Tone = "draft" | "scheduled" | "active" | "review" | "done" | "stopped";
 
@@ -21,6 +23,9 @@ const requestTone: Record<RequestStatus, Tone> = {
 const estimateTone: Record<EstimateStatus, Tone> = {
   draft: "draft", submitted: "review", approved: "done", rejected: "stopped", superseded: "draft",
 };
+
+const invoiceTone: Record<InvoiceStatus, Tone> = { draft: "draft", issued: "review", paid: "done", void: "stopped" };
+const notificationTone: Record<NotificationStatus, Tone> = { pending: "scheduled", sent: "done", failed: "stopped" };
 
 function Pill({ tone, children }: { tone: Tone; children: string }) {
   return (
@@ -52,4 +57,11 @@ export const PriorityText = ({ priority }: { priority: Priority }) => (
 
 export const OverdueFlag = () => (
   <span className="rounded-sm bg-st-stopped px-1.5 py-px text-[12px] font-semibold text-white">Overdue</span>
+);
+export const InvoiceStatusBadge = ({ status, label }: { status: InvoiceStatus; label: string }) => (
+  <Pill tone={invoiceTone[status]}>{label}</Pill>
+);
+const NOTIFICATION_LABEL: Record<NotificationStatus, string> = { pending: "Queued", sent: "Sent", failed: "Failed" };
+export const NotificationStatusBadge = ({ status }: { status: NotificationStatus }) => (
+  <Pill tone={notificationTone[status]}>{NOTIFICATION_LABEL[status]}</Pill>
 );

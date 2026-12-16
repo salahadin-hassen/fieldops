@@ -1,7 +1,9 @@
 export type Role = "owner" | "manager" | "technician";
 
 export interface User { id: number; email: string; full_name: string }
-export interface Organization { id: string; name: string; slug: string; timezone: string; default_tax_rate: string }
+export interface Organization {
+  id: string; name: string; slug: string; timezone: string; default_tax_rate: string; payment_terms_days: number;
+}
 export interface MyMembership { id: string; role: Role; organization: Organization }
 export interface Me { user: User; memberships: MyMembership[] }
 
@@ -76,6 +78,37 @@ export interface WorkOrder extends WorkOrderListItem {
   completion_notes: string; cancel_reason: string;
   labor_entries: LaborEntry[]; material_entries: MaterialEntry[]; notes: WorkNote[]; transitions: Transition[];
   allowed_actions: WorkOrderAction[]; can_record_work: boolean; can_add_note: boolean;
+  invoice: { id: string; reference: string; status: InvoiceStatus } | null;
+}
+
+export type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+export type PaymentMethod = "cash" | "check" | "card" | "bank_transfer" | "other";
+export interface InvoiceTotals extends Totals { discount: string; paid: string; balance: string }
+export interface Payment {
+  id: string; amount: string; method: PaymentMethod; reference: string; received_on: string; recorded_by: MemberRef;
+  created_at: string; voided_at: string | null; voided_by: MemberRef | null; void_reason: string;
+}
+export interface InvoiceListItem {
+  id: string; reference: string; status: InvoiceStatus; status_display: string;
+  work_order: { id: string; reference: string; title: string; status: WorkOrderStatus }; customer: { id: string; name: string };
+  due_date: string | null; issued_at: string | null; totals: InvoiceTotals; is_overdue: boolean; created_at: string;
+}
+export interface Invoice extends InvoiceListItem {
+  number: number; tax_rate: string; discount: string; notes: string; bill_to_name: string; bill_to_address: string;
+  bill_to_email: string; paid_at: string | null; void_reason: string; lines: EstimateLine[]; payments: Payment[];
+}
+
+export interface TimeOff {
+  id: string; technician: string; technician_name: string; starts_at: string; ends_at: string; reason: string;
+  created_at: string; cancelled_at: string | null;
+}
+export interface ScheduleBoard { technicians: Member[]; work_orders: WorkOrderListItem[]; time_off: TimeOff[] }
+
+export type NotificationStatus = "pending" | "sent" | "failed";
+export interface Notification {
+  id: string; kind: string; kind_display: string; recipient_email: string; subject: string; status: NotificationStatus;
+  attempts: number; last_error: string; next_attempt_at: string; sent_at: string | null; target_type: string;
+  target_id: string; created_at: string;
 }
 
 export interface AuditEvent {

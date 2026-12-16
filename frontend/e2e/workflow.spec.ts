@@ -2,10 +2,11 @@ import { expect, test } from "@playwright/test";
 import { addMember, localInput, login, logout, signUp } from "./helpers";
 
 /**
- * Milestone 1 acceptance: the full business workflow through the real UI, real API and real
+ * Milestone 1 and 2 acceptance: the full business workflow through the real UI, real API and real
  * PostgreSQL, with a manager and a technician in the same organization.
  */
-test("request → estimate → approval → work order → technician → review → completed", async ({ page, baseURL }) => {
+test("request → estimate → approval → work order → technician → review → invoice → paid → closed", async ({ page, baseURL }) => {
+  test.setTimeout(120_000); // one long journey with several sign-ins (password hashing is deliberately slow)
   const owner = await signUp(baseURL!, "Olivia Owner", "Acme Cooling E2E");
   const manager = await signUp(baseURL!, "Dana Dispatcher", "Dana's own shop");
   const tech = await signUp(baseURL!, "Alex Rivera", "Alex's own shop");
@@ -113,7 +114,37 @@ test("request → estimate → approval → work order → technician → review
   await expect(page.getByText("Approved by Dana Dispatcher")).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Completed" }).first()).toHaveAttribute("aria-current", "step");
 
+  // 12. Close is gated on payment, so bill the job from the approved estimate.
+  await expect(page.getByRole("button", { name: "Close job" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create invoice" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /INV-1001/ })).toContainText("Draft");
+  await expect(page.getByRole("table", { name: "Invoice lines" }).getByText("Diagnose and repair", { exact: true })).toBeVisible(); // copied from EST-1001
+  await page.getByRole("button", { name: "Issue invoice" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /INV-1001/ })).toContainText("Issued");
+  await expect(page.getByText("12 Elm Street, Springfield")).toBeVisible(); // bill-to snapshot
+
+  // 13. Two payments: a partial one, then the rest. Double-clicking must not record twice.
+  await page.getByRole("button", { name: "Record payment" }).click();
+  const payDialog = page.getByRole("dialog", { name: "Record a payment on INV-1001" });
+  await payDialog.getByLabel("Amount").fill("100");
+  await payDialog.getByLabel("Reference (check number, transfer ID)").fill("1042");
+  await payDialog.getByRole("button", { name: "Record payment" }).dblclick();
+  await expect(payDialog).toBeHidden();
+  await expect(page.getByText("Balance due").locator("+ span")).toHaveText("$59.50");
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(payDialog.getByLabel("Amount")).toHaveValue("59.50");
+  await payDialog.getByLabel("Reference (check number, transfer ID)").fill("1042");
+  await payDialog.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /INV-1001/ })).toContainText("Paid");
+  await expect(page.getByRole("list").filter({ hasText: "Check, 1042" }).getByRole("listitem")).toHaveCount(2);
+
+  // 14. Now the job can be closed.
+  await page.getByRole("link", { name: "WO-1001" }).first().click();
+  await page.getByRole("button", { name: "Close job" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Closed" }).first()).toHaveAttribute("aria-current", "step");
+
   // The request's timeline tells the whole story.
   await page.getByRole("link", { name: "SR-1001" }).click();
   await expect(page.getByText("approved the completed work")).toBeVisible();
+  await expect(page.getByText("recorded a payment").first()).toBeVisible();
 });

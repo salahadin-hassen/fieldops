@@ -96,6 +96,37 @@ exclusion constraint is the guarantee: if two concurrent assignments race, one o
 `409 schedule_conflict`. Labor and materials can be recorded only while the job is `in_progress`
 or `on_hold`, and only by the assignee.
 
-### Milestone 2 change
+### Availability (Milestone 2)
 
-`close` will require the work order's invoice to be fully paid.
+A technician's **time off** is stored as `TimeOff(starts_at, ends_at)`. A second exclusion
+constraint (`time_off_no_overlap_per_technician`, ignoring cancelled rows) stops overlapping
+entries. Assigning or rescheduling a job into time off returns `409 technician_unavailable`.
+Adding time off that would cover an active job returns `409 schedule_conflict` and names the job.
+
+### Closing
+
+`close` requires the work order's invoice (the one that is not void) to be `paid`. Without one
+it returns `409 invalid_transition` and a message saying what is missing.
+
+## Invoice (Milestone 2, ADR-0008)
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft: create (work order completed; lines copied from approved estimate)
+    draft --> draft: edit lines / discount / tax / notes
+    draft --> issued: issue  [has lines, total > 0, discount ≤ subtotal; snapshots bill-to]
+    issued --> paid: record payment  [balance reaches 0]
+    paid --> issued: void payment  [work order not closed]
+    draft --> void: void(reason)
+    issued --> void: void(reason)  [no live payments]
+```
+
+| Invariant | Mechanism |
+|---|---|
+| At most one invoice that is not void per work order | Partial `UNIQUE (work_order) WHERE status <> 'void'` |
+| Issued and paid invoices have `issued_at` | `CHECK` constraint |
+| Tax rate between 0 and 100; discount ≥ 0 | `CHECK` constraints |
+| Payment amount > 0; a voided payment has an actor and a reason | `CHECK` constraints |
+| A payment never exceeds the balance; a payment is not recorded twice | Row locks on work order → invoice, plus the `Idempotency-Key` (ADR-0009) |
+
+Payments are never deleted. A void keeps the row with who, when and why.

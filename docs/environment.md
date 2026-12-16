@@ -13,7 +13,13 @@
 | `DJANGO_ADMIN_URL` | `admin/` | a non-guessable path | Django admin mount point |
 | `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_HOST` / `POSTGRES_PORT` | `fieldops` / `fieldops` / empty / `127.0.0.1` / `5436` | your database | Connection |
 | `POSTGRES_CONN_MAX_AGE` | `60` | — | Persistent connection lifetime (seconds) |
-| `REDIS_URL` | unset | `redis://redis:6379/0` | Shared cache, so rate limits apply across workers. Without it, the cache is per process |
+| `REDIS_URL` | unset | `redis://redis:6379/0` | Shared cache (rate limits apply across workers) and the default Celery broker. Without it, the cache is per process and tasks run eagerly |
+| `CELERY_BROKER_URL` | `REDIS_URL`, else `memory://` | unset | Override the broker |
+| `CELERY_TASK_ALWAYS_EAGER` | true when `REDIS_URL` is unset | false | Run tasks in-process (development and tests) |
+| `APP_BASE_URL` | `http://127.0.0.1:5173` | `https://your.domain` | Base for links inside emails |
+| `DEFAULT_FROM_EMAIL` | `FieldOps <no-reply@fieldops.invalid>` | your sender | From address |
+| `EMAIL_BACKEND` | `console` | `smtp` once a provider is approved | `console` prints emails and sends nothing; a full dotted backend path also works |
+| `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | `localhost` / `587` / empty / empty / true | your provider | SMTP settings, used only with `smtp` |
 | `THROTTLE_ANON` / `THROTTLE_USER` / `THROTTLE_AUTH` | `60/min` / `600/min` / `10/min` | — | DRF rate limits. `AUTH` covers login and sign-up |
 | `LOG_LEVEL` | `INFO` | `INFO` | Root log level |
 | `LOG_FORMAT` | `json` | `json` | `plain` for readable local logs |

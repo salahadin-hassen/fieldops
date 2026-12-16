@@ -868,6 +868,511 @@ paths:
               schema:
                 $ref: '#/components/schemas/Estimate'
           description: ''
+  /api/v1/orgs/{org_slug}/invoices/:
+    get:
+      operationId: v1_orgs_invoices_list
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedInvoiceListList'
+          description: ''
+    post:
+      operationId: v1_orgs_invoices_create
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoiceRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/:
+    get:
+      operationId: v1_orgs_invoices_retrieve
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+    patch:
+      operationId: v1_orgs_invoices_partial_update
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedInvoiceUpdateRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/issue/:
+    post:
+      operationId: v1_orgs_invoices_issue_create
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/lines/:
+    post:
+      operationId: v1_orgs_invoices_lines_create
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceLineRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/lines/{line_id}/:
+    patch:
+      operationId: v1_orgs_invoices_lines_partial_update
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: line_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedInvoiceLineRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+    delete:
+      operationId: v1_orgs_invoices_lines_destroy
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: line_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/orgs/{org_slug}/invoices/{id}/payments/:
+    post:
+      operationId: v1_orgs_invoices_payments_create
+      description: |-
+        Record money received. Requires an Idempotency-Key header: a retried request with the
+        same key replays the first response instead of recording the payment twice.
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPaymentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/payments/{payment_id}/void/:
+    post:
+      operationId: v1_orgs_invoices_payments_void_create
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: payment_id
+        schema:
+          type: string
+          pattern: ^[0-9a-f-]{36}$
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
+  /api/v1/orgs/{org_slug}/invoices/{id}/void/:
+    post:
+      operationId: v1_orgs_invoices_void_create
+      description: 'Billing is commercial data: owners and managers only.'
+      parameters:
+      - in: query
+        name: customer
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this invoice.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+        description: draft, issued, paid, void, or 'unpaid' (issued)
+      - in: query
+        name: work_order
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invoice'
+          description: ''
   /api/v1/orgs/{org_slug}/members/:
     get:
       operationId: v1_orgs_members_list
@@ -963,12 +1468,111 @@ paths:
               schema:
                 $ref: '#/components/schemas/Member'
           description: ''
+  /api/v1/orgs/{org_slug}/notifications/:
+    get:
+      operationId: v1_orgs_notifications_list
+      description: Delivery log for the organization's outgoing notifications, with
+        manual retry of failures.
+      parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedNotificationList'
+          description: ''
+  /api/v1/orgs/{org_slug}/notifications/{id}/retry/:
+    post:
+      operationId: v1_orgs_notifications_retry_create
+      description: Delivery log for the organization's outgoing notifications, with
+        manual retry of failures.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this notification.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: status
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+          description: ''
   /api/v1/orgs/{org_slug}/overview/:
     get:
       operationId: v1_orgs_overview_retrieve
       description: Live operational queues for the dashboard. Every number is a real
         count, no projections.
       parameters:
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orgs/{org_slug}/schedule/:
+    get:
+      operationId: v1_orgs_schedule_retrieve
+      description: |-
+        Everything the schedule board needs for a date range in one call: technicians, their jobs
+        and their time off.
+      parameters:
+      - in: query
+        name: date
+        schema:
+          type: string
+        description: YYYY-MM-DD
+      - in: query
+        name: days
+        schema:
+          type: integer
       - in: path
         name: org_slug
         schema:
@@ -1339,7 +1943,7 @@ paths:
   /api/v1/orgs/{org_slug}/service-requests/{id}/timeline/:
     get:
       operationId: v1_orgs_service_requests_timeline_list
-      description: Audit events for the request, its estimates and its work orders,
+      description: Audit events for the request, its estimates, work orders and invoices,
         oldest first.
       parameters:
       - in: query
@@ -1388,6 +1992,132 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedAuditEventList'
+          description: ''
+  /api/v1/orgs/{org_slug}/time-off/:
+    get:
+      operationId: v1_orgs_time_off_list
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTimeOffList'
+          description: ''
+    post:
+      operationId: v1_orgs_time_off_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeOffRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
+          description: ''
+  /api/v1/orgs/{org_slug}/time-off/{id}/cancel/:
+    post:
+      operationId: v1_orgs_time_off_cancel_create
+      description: Resolve request.membership from the URL and scope everything to
+        its organization.
+      parameters:
+      - in: query
+        name: from
+        schema:
+          type: string
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this time off.
+        required: true
+      - in: path
+        name: org_slug
+        schema:
+          type: string
+        required: true
+      - in: query
+        name: technician
+        schema:
+          type: string
+      - in: query
+        name: to
+        schema:
+          type: string
+      tags:
+      - v1
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeOff'
           description: ''
   /api/v1/orgs/{org_slug}/work-orders/:
     get:
@@ -2447,6 +3177,18 @@ components:
       required:
       - email
       - role
+    ApprovalMethodEnum:
+      enum:
+      - in_person
+      - phone
+      - email
+      - signed_document
+      type: string
+      description: |-
+        * `in_person` - In person
+        * `phone` - Phone
+        * `email` - Email
+        * `signed_document` - Signed document
     AssignInputRequest:
       type: object
       properties:
@@ -2490,6 +3232,14 @@ components:
       - id
       - target_id
       - target_type
+    CreateInvoiceRequest:
+      type: object
+      properties:
+        work_order:
+          type: string
+          format: uuid
+      required:
+      - work_order
     CreateOrganizationRequest:
       type: object
       properties:
@@ -2635,7 +3385,7 @@ components:
           minLength: 1
           maxLength: 150
         method:
-          $ref: '#/components/schemas/MethodEnum'
+          $ref: '#/components/schemas/ApprovalMethodEnum'
         reason:
           type: string
           default: ''
@@ -2773,7 +3523,7 @@ components:
           description: Customer contact who decided.
           maxLength: 150
         method:
-          $ref: '#/components/schemas/MethodEnum'
+          $ref: '#/components/schemas/ApprovalMethodEnum'
         reason:
           type: string
         total_at_decision:
@@ -2809,7 +3559,7 @@ components:
           maximum: 32767
           minimum: 0
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/LineKindEnum'
         description:
           type: string
           maxLength: 200
@@ -2842,7 +3592,7 @@ components:
           maximum: 32767
           minimum: 0
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/LineKindEnum'
         description:
           type: string
           minLength: 1
@@ -2903,14 +3653,232 @@ components:
       - id
       - reference
       - total
-    KindEnum:
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        number:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/InvoiceStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        work_order:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        customer:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Amount off the subtotal.
+        notes:
+          type: string
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        bill_to_name:
+          type: string
+          description: Snapshot taken at issue.
+          maxLength: 150
+        bill_to_address:
+          type: string
+          description: Snapshot taken at issue.
+          maxLength: 400
+        bill_to_email:
+          description: Snapshot taken at issue.
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        issued_at:
+          type: string
+          format: date-time
+          nullable: true
+        paid_at:
+          type: string
+          format: date-time
+          nullable: true
+        void_reason:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+          readOnly: true
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Payment'
+          readOnly: true
+        totals:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - id
+      - is_overdue
+      - lines
+      - number
+      - payments
+      - reference
+      - status_display
+      - totals
+      - work_order
+    InvoiceLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/LineKindEnum'
+        description:
+          type: string
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        total:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          readOnly: true
+      required:
+      - description
+      - id
+      - kind
+      - quantity
+      - total
+      - unit_price
+    InvoiceLineRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/LineKindEnum'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+      required:
+      - description
+      - kind
+      - quantity
+      - unit_price
+    InvoiceList:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        reference:
+          type: string
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/InvoiceStatusEnum'
+        status_display:
+          type: string
+          readOnly: true
+        work_order:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        customer:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        due_date:
+          type: string
+          format: date
+          nullable: true
+        issued_at:
+          type: string
+          format: date-time
+          nullable: true
+        totals:
+          type: object
+          additionalProperties: {}
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - customer
+      - id
+      - is_overdue
+      - reference
+      - status_display
+      - totals
+      - work_order
+    InvoiceStatusEnum:
       enum:
-      - labor
-      - material
+      - draft
+      - issued
+      - paid
+      - void
       type: string
       description: |-
-        * `labor` - Labor
-        * `material` - Material
+        * `draft` - Draft
+        * `issued` - Issued
+        * `paid` - Paid
+        * `void` - Void
     LaborEntry:
       type: object
       properties:
@@ -2961,6 +3929,14 @@ components:
       - description
       - hours
       - work_date
+    LineKindEnum:
+      enum:
+      - labor
+      - material
+      type: string
+      description: |-
+        * `labor` - Labor
+        * `material` - Material
     LoginRequest:
       type: object
       properties:
@@ -3071,18 +4047,6 @@ components:
           $ref: '#/components/schemas/RoleEnum'
       required:
       - role
-    MethodEnum:
-      enum:
-      - in_person
-      - phone
-      - email
-      - signed_document
-      type: string
-      description: |-
-        * `in_person` - In person
-        * `phone` - Phone
-        * `email` - Email
-        * `signed_document` - Signed document
     MyMembership:
       type: object
       description: A membership from the signed-in user's point of view.
@@ -3101,6 +4065,87 @@ components:
       - id
       - organization
       - role
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        kind:
+          $ref: '#/components/schemas/NotificationKindEnum'
+        kind_display:
+          type: string
+          readOnly: true
+        recipient_email:
+          type: string
+          format: email
+          maxLength: 254
+        subject:
+          type: string
+          maxLength: 200
+        status:
+          $ref: '#/components/schemas/NotificationStatusEnum'
+        attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        last_error:
+          type: string
+          maxLength: 500
+        next_attempt_at:
+          type: string
+          format: date-time
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        target_type:
+          type: string
+          maxLength: 40
+        target_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - kind
+      - kind_display
+      - next_attempt_at
+      - recipient_email
+      - subject
+      - target_id
+      - target_type
+    NotificationKindEnum:
+      enum:
+      - work_order_assigned
+      - work_order_unassigned
+      - work_order_rework
+      - work_order_ready_for_review
+      - estimate_decided
+      - invoice_issued
+      type: string
+      description: |-
+        * `work_order_assigned` - Job assigned
+        * `work_order_unassigned` - Job unassigned
+        * `work_order_rework` - Job sent back for rework
+        * `work_order_ready_for_review` - Job ready for review
+        * `estimate_decided` - Estimate decision recorded
+        * `invoice_issued` - Invoice issued
+    NotificationStatusEnum:
+      enum:
+      - pending
+      - sent
+      - failed
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `sent` - Sent
+        * `failed` - Failed
     Organization:
       type: object
       properties:
@@ -3123,6 +4168,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           description: Percent applied to new estimates.
+        payment_terms_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          description: Invoice due date offset.
         created_at:
           type: string
           format: date-time
@@ -3232,6 +4282,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EstimateSummary'
+    PaginatedInvoiceListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceList'
     PaginatedMemberList:
       type: object
       required:
@@ -3255,6 +4328,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Member'
+    PaginatedNotificationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notification'
     PaginatedServiceRequestList:
       type: object
       required:
@@ -3278,6 +4374,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ServiceRequest'
+    PaginatedTimeOffList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeOff'
     PaginatedWorkOrderListList:
       type: object
       required:
@@ -3338,7 +4457,7 @@ components:
           maximum: 32767
           minimum: 0
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/LineKindEnum'
         description:
           type: string
           minLength: 1
@@ -3363,6 +4482,45 @@ components:
         notes:
           type: string
           description: 'Shown to the customer: scope, exclusions, validity.'
+    PatchedInvoiceLineRequest:
+      type: object
+      properties:
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        kind:
+          $ref: '#/components/schemas/LineKindEnum'
+        description:
+          type: string
+          minLength: 1
+          maxLength: 200
+        quantity:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,8}(?:\.\d{0,2})?$
+        unit_price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+    PatchedInvoiceUpdateRequest:
+      type: object
+      properties:
+        tax_rate:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        discount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+          description: Amount off the subtotal.
+        notes:
+          type: string
+        due_date:
+          type: string
+          format: date
+          nullable: true
     PatchedMemberRequest:
       type: object
       description: A membership from an organization's point of view.
@@ -3387,6 +4545,11 @@ components:
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
           description: Percent applied to new estimates.
+        payment_terms_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+          description: Invoice due date offset.
     PatchedServiceCategoryRequest:
       type: object
       properties:
@@ -3453,6 +4616,66 @@ components:
           type: string
           format: uuid
           nullable: true
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        reference:
+          type: string
+          description: Check number, transfer reference…
+          maxLength: 100
+        received_on:
+          type: string
+          format: date
+        recorded_by:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        voided_at:
+          type: string
+          format: date-time
+          nullable: true
+        voided_by:
+          allOf:
+          - $ref: '#/components/schemas/MembershipRef'
+          readOnly: true
+        void_reason:
+          type: string
+      required:
+      - amount
+      - created_at
+      - id
+      - method
+      - received_on
+      - recorded_by
+      - voided_by
+    PaymentMethodEnum:
+      enum:
+      - cash
+      - check
+      - card
+      - bank_transfer
+      - other
+      type: string
+      description: |-
+        * `cash` - Cash
+        * `check` - Check
+        * `card` - Card (terminal)
+        * `bank_transfer` - Bank transfer
+        * `other` - Other
     PriorityEnum:
       enum:
       - low
@@ -3471,6 +4694,26 @@ components:
         reason:
           type: string
           default: ''
+    RecordPaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,10}(?:\.\d{0,2})?$
+        method:
+          $ref: '#/components/schemas/PaymentMethodEnum'
+        reference:
+          type: string
+          default: ''
+          maxLength: 100
+        received_on:
+          type: string
+          format: date
+      required:
+      - amount
+      - method
+      - received_on
     RequestStatusEnum:
       enum:
       - open
@@ -3753,6 +4996,67 @@ components:
       - full_name
       - organization_name
       - password
+    TimeOff:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        technician:
+          type: string
+          format: uuid
+        technician_name:
+          type: string
+          readOnly: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          maxLength: 150
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        cancelled_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - cancelled_at
+      - created_at
+      - ends_at
+      - id
+      - reason
+      - starts_at
+      - technician
+      - technician_name
+    TimeOffRequest:
+      type: object
+      properties:
+        technician:
+          type: string
+          format: uuid
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 150
+      required:
+      - ends_at
+      - reason
+      - starts_at
+      - technician
     Transition:
       type: object
       properties:
@@ -3962,6 +5266,13 @@ components:
         can_add_note:
           type: boolean
           readOnly: true
+        invoice:
+          type: object
+          additionalProperties: {}
+          nullable: true
+          description: 'The invoice that is not void, for managers: closing is gated
+            on it being paid (ADR-0008).'
+          readOnly: true
         updated_at:
           type: string
           format: date-time
@@ -3975,6 +5286,7 @@ components:
       - customer_name
       - estimate
       - id
+      - invoice
       - is_overdue
       - labor_entries
       - location

@@ -1,11 +1,24 @@
-# Known limitations (Milestone 1)
+# Known limitations (through Milestone 2)
 
 Stated plainly so nobody mistakes them for features.
 
 ## Product scope
 
-- **No invoicing, payments, notifications or schedule board yet.** These are Milestone 2. Work
-  orders can be `closed` after completion, but closing is not yet gated on payment.
+- **Payments are records, not transactions.** FieldOps does not charge cards or connect to a
+  payment provider. That needs explicit approval and is out of scope.
+- **No credit notes or refunds.** A mistaken payment can be voided until the job is closed. After
+  closing, money on the job is final. An issued invoice is corrected by voiding it (only while it
+  has no live payments) and creating a new one.
+- **Invoices are not sent as PDFs.** Issuing emails the customer a summary with the total and due
+  date (when the customer has an email). There is no PDF rendering or customer payment page.
+- **Draft invoice edits are not individually audited.** Creation, issue, void and every payment
+  are audited; line and discount edits on a draft are not, because the issued snapshot is what
+  counts.
+- **Notifications are email only**, staff-facing plus the customer invoice email. No SMS, no in-app
+  inbox, and no per-user notification preferences.
+- **Idempotency records are kept indefinitely.** A periodic purge is a follow-up.
+- **The schedule board shows one day, 06:00–20:00.** Work outside those hours is clamped to the
+  edge. There is no drag-and-drop dispatching: scheduling and assignment happen on the work order.
 - **No customer portal.** Staff record customer approvals and note who approved and how.
 - **Members must already have an account.** An owner adds people by email after they sign up.
   There are no email invitations yet. This also means an owner can learn whether an email is
@@ -23,8 +36,9 @@ Stated plainly so nobody mistakes them for features.
 
 - **Docker and Compose were not run locally** (no Docker on the authoring machine). They are
   verified only by the CI `compose` job.
-- **Celery and Redis-backed background work are not implemented.** Redis is used only as a cache
-  in production.
+- **The Celery worker has not run against a real Redis broker on the authoring machine** (no Redis
+  there). Locally tasks run eagerly. The worker's start-up and task registration were checked,
+  and the CI `compose` job checks that the worker answers `inspect registered`.
 - **Search uses `icontains`** without trigram indexes. That is fine for thousands of customers;
   `pg_trgm` is planned for Milestone 3.
 - **Django admin static files** are not served by the production stack. The admin works but is

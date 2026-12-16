@@ -217,7 +217,7 @@ def decide_estimate(
     if not approve and not reason.strip():
         raise BusinessRuleViolation("A reason is required when rejecting.", extra={"fields": {"reason": ["Required."]}})
     total = estimate.totals()["total"]
-    EstimateDecision.objects.create(
+    decision = EstimateDecision.objects.create(
         organization=membership.organization,
         estimate=estimate,
         outcome=EstimateDecision.Outcome.APPROVED if approve else EstimateDecision.Outcome.REJECTED,
@@ -239,6 +239,10 @@ def decide_estimate(
         estimate,
         changes={"by": decided_by_name.strip(), "method": method, "total": total, "reason": reason.strip()},
     )
+    if estimate.created_by_id != membership.pk:  # tell whoever prepared it, unless they recorded it
+        from apps.notifications import services as notifications
+
+        notifications.estimate_decided(estimate, decision)
     return estimate
 
 

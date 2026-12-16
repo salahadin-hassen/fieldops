@@ -11,15 +11,17 @@ Customer request → Estimate → Customer approval → Work order → Schedule 
 
 ## Status
 
-Milestone 1, the core workflow, is **implemented and verified locally**. Milestones 2–4 are
-planned in [docs/milestones.md](docs/milestones.md).
+Milestones 1 (core workflow) and 2 (scheduling, invoicing, payments, notifications) are
+**implemented and verified locally**. Milestones 3–4 are planned in
+[docs/milestones.md](docs/milestones.md).
 
 | Verified on this machine | Not verified |
 |---|---|
-| 153 backend tests on PostgreSQL 16, including the tenant-isolation sweep and concurrency races | Docker images and Compose. No Docker here; CI job `compose` covers them |
-| 14 frontend unit tests, strict TypeScript, production build | GitHub Actions has not run yet. The repository has not been pushed |
-| 4 Playwright end-to-end tests: the full workflow through the UI, cross-org isolation, invalid transitions, mobile layout | Any deployment. Nothing has been deployed |
-| `manage.py check --deploy` with production settings | |
+| 211 backend tests on PostgreSQL 16, including the tenant-isolation sweep and concurrency races (double-booking, duplicate conversion, duplicate payment) | Docker images and Compose, including the Celery worker and beat. No Docker here; CI job `compose` covers them |
+| 21 frontend unit tests, strict TypeScript, production build | The Celery worker against a real Redis broker. Locally tasks run eagerly |
+| 5 Playwright end-to-end tests: request through invoice, payment and close in the UI; cross-org isolation; invalid transitions; time off on the schedule board; mobile layout | GitHub Actions has not run yet. The repository has not been pushed |
+| `manage.py check --deploy` with production settings; OpenAPI schema validates with no warnings | Real email delivery. The default backend prints emails; no SMTP provider is configured |
+| | Any deployment. Nothing has been deployed |
 
 ## What it does today
 
@@ -41,6 +43,19 @@ planned in [docs/milestones.md](docs/milestones.md).
 - **Technician workspace:** a phone-friendly "My jobs" screen and job details including site access notes.
   Technicians start, pause and submit work, and record labor, materials and notes. They can't see
   prices, other jobs or the customer list.
+- **Schedule board:** one day per screen, technicians in rows, with jobs and time off. Time off
+  is a second exclusion constraint: nobody can be booked while they're off, and time off can't
+  be added on top of booked work.
+- **Invoices:** drafted from the approved estimate when the job is completed, adjustable while
+  a draft (lines, discount, tax, due date), and frozen when issued with a snapshot of the bill-to
+  details. One live invoice per job, enforced in the database.
+- **Payments:** partial payments, overpayment rejected, voids with a reason (never deleted).
+  Recording needs an `Idempotency-Key`, so a double click or a retried request records the
+  money once. **Payments record money received outside FieldOps; nothing is charged.** A job
+  closes only when its invoice is paid.
+- **Notifications:** emails for assignment, reassignment, ready-for-review, rework, the
+  customer's estimate decision, and the issued invoice. They go through a transactional outbox
+  delivered by Celery, with backoff and a dead-letter state that a manager can retry from the UI.
 - **Audit log:** append-only, enforced by a database trigger, and readable by managers.
 
 ## Quick start
@@ -74,6 +89,7 @@ Vitest + Testing Library, Playwright · Docker Compose, nginx, gunicorn, GitHub 
 | Architecture, domain model, ER diagram, API conventions | [docs/architecture.md](docs/architecture.md) |
 | Decisions | [docs/adr/](docs/adr/) |
 | State machines | [docs/domain-state-machines.md](docs/domain-state-machines.md) |
+| Invoicing, payments, idempotency, notifications | [ADR-0008](docs/adr/0008-invoicing-from-approved-work.md), [ADR-0009](docs/adr/0009-idempotency-keys.md), [ADR-0006](docs/adr/0006-notification-outbox.md) |
 | Security, threat model, auth and tenancy | [docs/security.md](docs/security.md), [ADR-0002](docs/adr/0002-session-auth.md), [ADR-0003](docs/adr/0003-url-scoped-tenancy.md) |
 | API | [docs/api.md](docs/api.md), [docs/openapi.yaml](docs/openapi.yaml), live at `/api/docs/` |
 | Local development | [docs/development.md](docs/development.md) |

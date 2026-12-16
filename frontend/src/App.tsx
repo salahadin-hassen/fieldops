@@ -6,11 +6,14 @@ import { HomeRedirect, ManagerOnly, OrgRoute } from "./features/AppShell";
 import { ActivityPage } from "./pages/Activity";
 import { CustomerDetailPage, CustomersPage, NewCustomerPage } from "./pages/Customers";
 import { EstimatePage } from "./pages/Estimate";
+import { InvoiceDetailPage, InvoicesPage } from "./pages/Invoices";
 import { LoginPage } from "./pages/Login";
 import { MyJobsPage } from "./pages/MyJobs";
+import { NotificationsPage } from "./pages/Notifications";
 import { OrgPickerPage } from "./pages/OrgPicker";
 import { OverviewPage } from "./pages/Overview";
 import { NewRequestPage, RequestDetailPage, RequestsPage } from "./pages/Requests";
+import { SchedulePage } from "./pages/Schedule";
 import { SignupPage } from "./pages/Signup";
 import { TeamPage } from "./pages/Team";
 import { WorkOrderDetailPage } from "./pages/WorkOrderDetail";
@@ -49,6 +52,10 @@ const router = createBrowserRouter([
       { path: "estimates/:id", element: m(<EstimatePage />) },
       { path: "work-orders", element: m(<WorkOrdersPage />) },
       { path: "work-orders/:id", element: <WorkOrderDetailPage /> },
+      { path: "schedule", element: m(<SchedulePage />) },
+      { path: "invoices", element: m(<InvoicesPage />) },
+      { path: "invoices/:id", element: m(<InvoiceDetailPage />) },
+      { path: "notifications", element: m(<NotificationsPage />) },
       { path: "my-jobs", element: <MyJobsPage /> },
       { path: "activity", element: m(<ActivityPage />) },
       { path: "team", element: m(<TeamPage />) },

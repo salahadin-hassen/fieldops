@@ -14,7 +14,7 @@ class UserSerializer(serializers.ModelSerializer):
 class OrganizationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
-        fields = ["id", "name", "slug", "timezone", "default_tax_rate", "created_at"]
+        fields = ["id", "name", "slug", "timezone", "default_tax_rate", "payment_terms_days", "created_at"]
         read_only_fields = ["id", "slug", "created_at"]
 
     def validate_default_tax_rate(self, value):
