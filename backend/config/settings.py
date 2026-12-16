@@ -216,10 +216,16 @@ SPECTACULAR_SETTINGS = {
 APP_BASE_URL = env("APP_BASE_URL", "http://127.0.0.1:5173")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "FieldOps <no-reply@fieldops.invalid>")
 _EMAIL_BACKENDS = {
-    "console": "django.core.mail.backends.console.EmailBackend",  # prints; sends nothing
+    "console": "django.core.mail.backends.console.EmailBackend",  # prints to the log; sends nothing
+    "disabled": "django.core.mail.backends.dummy.EmailBackend",  # discards; sends nothing
     "smtp": "django.core.mail.backends.smtp.EmailBackend",
 }
-EMAIL_BACKEND = _EMAIL_BACKENDS.get(env("EMAIL_BACKEND", "console"), env("EMAIL_BACKEND", "console"))
+_email_choice = env("EMAIL_BACKEND", "disabled" if IS_PRODUCTION else "console")
+EMAIL_BACKEND = _EMAIL_BACKENDS.get(_email_choice, _email_choice)
+if IS_PRODUCTION and EMAIL_BACKEND == _EMAIL_BACKENDS["console"]:
+    # The console backend writes whole emails to the log: invitation links (secrets) and customer
+    # addresses would end up in production logs.
+    raise ImproperlyConfigured("EMAIL_BACKEND=console is not allowed in production; use disabled or smtp.")
 EMAIL_HOST = env("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(env("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")

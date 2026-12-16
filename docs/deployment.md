@@ -32,8 +32,9 @@ the same images, but each needs its own service definitions, and its own pricing
      `APP_BASE_URL=https://your.domain`
    - `DJANGO_ADMIN_URL`: a non-guessable path, for example `ops-$(openssl rand -hex 6)/`
    - `FIELDOPS_DOMAIN=your.domain`, `ACME_EMAIL=…` and `DJANGO_NUM_PROXIES=2` (Caddy + nginx)
-   - Email: leave `EMAIL_BACKEND=console` until an email provider is approved; invitation links
-     are then shared by hand (see ADR-0010).
+   - Email: leave `EMAIL_BACKEND=disabled` until an email provider is approved; invitation links
+     are then shared by hand (see ADR-0010). `console` is refused in production because it would
+     print invitation links and customer addresses into the logs.
 
    `chmod 600 .env` and keep it out of Git.
 3. `docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d --build`
@@ -69,6 +70,36 @@ includes migrations.
   the exclusion constraints survived, confirms no migrations are pending, then drops only the
   scratch database. It was run on the development database on 2026-12-16: 34 tables, row counts
   equal. Run it against production after the first deployment and then regularly.
+
+## Tunnel deployment (the live instance)
+
+The live instance at `https://fieldops.sahelyon.com` does **not** use the VM topology above: no VM
+was available, so the owner approved running it on the authoring machine behind a Cloudflare
+Tunnel (free).
+
+```
+Internet ─▶ Cloudflare (TLS, HTTP→HTTPS) ─▶ cloudflared ─▶ Caddy 127.0.0.1:8180 ─▶ gunicorn 127.0.0.1:8100 ─▶ PostgreSQL 16 :5436
+```
+
+- `scripts/tunnel-deploy.sh fieldops.sahelyon.com` deploys and updates it. It generates secrets once
+  into `~/.config/fieldops/live.env` (mode 600), creates the `fieldops_live` database if missing
+  (never drops it), builds, migrates, runs `check --deploy`, creates the tunnel and its DNS record,
+  and (re)starts four systemd user services: `fieldops-db`, `fieldops-api`, `fieldops-edge`,
+  `fieldops-tunnel`. Logs: `journalctl --user -u fieldops-api -u fieldops-edge`.
+- `deploy/tunnel/Caddyfile` does nginx's job: the same security headers on every response, the same
+  cache rules, the API on the same origin, and a JSON access log without query strings or headers.
+  It listens on loopback only; nothing on the machine is exposed except through the tunnel.
+- First time only: `cloudflared tunnel login` (browser) authorizes the zone.
+
+Limits, compared with the VM topology:
+- **Uptime is the machine's.** The site is down while this computer sleeps, reboots or is offline.
+- **No Redis, no Celery worker.** Tasks (notification delivery) run inline after the transaction
+  commits. Rate limits and the login guard use a per-process cache, so gunicorn runs as a single
+  process with threads, and limits reset when it restarts.
+- **The database shares the development PostgreSQL cluster** (`.devdb/`, trust auth on loopback),
+  in its own database. Anyone with a shell on this machine can read it.
+- **Email is disabled.** Owners share invitation links shown in the app.
+- Backups: `POSTGRES_DB=fieldops_live scripts/backup-db.sh <dir>`, the same as for the VM.
 
 ## Local rehearsal (no Docker needed)
 
